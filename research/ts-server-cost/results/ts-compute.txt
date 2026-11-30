@@ -1,0 +1,9 @@
+node auction-1.json	compute_us_per_auction median=32.4 min=32.3 max=32.9
+bun auction-1.json	compute_us_per_auction median=23.5 min=23.2 max=24.8
+deno auction-1.json	compute_us_per_auction median=34.1 min=33.9 max=34.7
+node auction-5.json	compute_us_per_auction median=187.4 min=187.1 max=188.9
+bun auction-5.json	compute_us_per_auction median=147.9 min=147.6 max=148.1
+deno auction-5.json	compute_us_per_auction median=204.4 min=200.8 max=204.7
+node auction-10.json	compute_us_per_auction median=426.5 min=421.4 max=428.8
+bun auction-10.json	compute_us_per_auction median=356.2 min=353.5 max=402.2
+deno auction-10.json	compute_us_per_auction median=548.9 min=509.7 max=551.9

@@ -1,0 +1,24 @@
+sanity: status=200 seats=[appnexus ix openx pubmatic triplelift] bids=15 errors=null
+node cluster x4 bidders=5	rps=998	ok=30000	bad=0	cpu_s=15.54	cores=0.52	cpu_us_per_req=518	p50=20.6ms	p99=21ms
+  rss_mb_total=681
+sanity: status=200 seats=[appnexus criteo ix medianet openx pubmatic sharethrough smartadserver sovrn triplelift] bids=30 errors=null
+node cluster x4 bidders=10	rps=998	ok=30000	bad=0	cpu_s=29.96	cores=1.00	cpu_us_per_req=999	p50=21ms	p99=21.8ms
+  rss_mb_total=702
+sanity: status=200 seats=[appnexus ix openx pubmatic triplelift] bids=15 errors=null
+node cluster x4 bidders=5	rps=1995	ok=59959	bad=0	cpu_s=32.29	cores=1.07	cpu_us_per_req=539	p50=20.6ms	p99=21.3ms
+  rss_mb_total=711
+sanity: status=200 seats=[appnexus criteo ix medianet openx pubmatic sharethrough smartadserver sovrn triplelift] bids=30 errors=null
+node cluster x4 bidders=10	rps=1995	ok=59957	bad=0	cpu_s=63.67	cores=2.12	cpu_us_per_req=1062	p50=21.1ms	p99=22.7ms
+  rss_mb_total=747
+sanity: status=200 seats=[appnexus ix openx pubmatic triplelift] bids=15 errors=null
+bun cluster x4 bidders=5	rps=998	ok=30000	bad=0	cpu_s=18.09	cores=0.60	cpu_us_per_req=603	p50=20.7ms	p99=22.5ms
+  rss_mb_total=215
+sanity: status=200 seats=[appnexus criteo ix medianet openx pubmatic sharethrough smartadserver sovrn triplelift] bids=30 errors=null
+bun cluster x4 bidders=10	rps=998	ok=30000	bad=0	cpu_s=22.10	cores=0.74	cpu_us_per_req=737	p50=20.7ms	p99=22.1ms
+  rss_mb_total=235
+sanity: status=200 seats=[appnexus ix openx pubmatic triplelift] bids=15 errors=null
+bun cluster x4 bidders=5	rps=1996	ok=59990	bad=0	cpu_s=20.17	cores=0.67	cpu_us_per_req=336	p50=20.4ms	p99=21.7ms
+  rss_mb_total=244
+sanity: status=200 seats=[appnexus criteo ix medianet openx pubmatic sharethrough smartadserver sovrn triplelift] bids=30 errors=null
+bun cluster x4 bidders=10	rps=98	ok=2984	bad=21674	cpu_s=4.99	cores=0.16	cpu_us_per_req=1672	p50=459.5ms	p99=2.5237s
+  rss_mb_total=4390
