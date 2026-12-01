@@ -17,19 +17,27 @@ Whoever deploys Prebid Unified and chooses which Vendor Modules it runs: a publi
 _Avoid_: publisher (too narrow), host company (collides with Host), deployer
 
 **Core**:
-The code Prebid.org owns and every deployment includes, such as the auction and the OpenRTB request pipeline.
-_Avoid_: framework, base
+The code Prebid.org owns, whether always on or optional, such as the auction, the OpenRTB request pipeline, currency or SharedID.
+_Avoid_: framework, base, "always included" (some Core is opt-in)
 
 **Vendor**:
-A company that integrates with Prebid by owning Vendor Modules, e.g. an SSP, an identity provider or a data provider.
+Any party other than Prebid.org that owns a Vendor Module, typically a company an Operator has a business relationship with, e.g. an SSP, an identity provider or a data provider.
 _Avoid_: partner (vague), contributor, bidder (for the company as a whole)
 
 **Vendor Module**:
-Code a Vendor owns that an Operator opts into, usually because the Operator has a business relationship with that Vendor. Its kinds are Adapter, RTD Module, ID Module and Analytics Module.
+Code a Vendor owns that an Operator opts into, usually because the Operator has a business relationship with that Vendor. It reaches Core only through the Public API.
 _Avoid_: contribution, integration, plugin
 
+**Kind**:
+The shape of a module, such as Adapter, RTD Module, ID Module or Analytics Module. Kind is independent of ownership: SharedID is a Core ID Module.
+_Avoid_: type, category
+
+**Public API**:
+The documented, versioned contracts Vendor Modules build against, including any hook registration; only Public API types cross it. Core may use it too, and also has internal contracts that are not Public API.
+_Avoid_: SPI, extension point, hook (for the whole contract)
+
 **Adapter**:
-The Vendor Module that translates between an auction and one bidder's API: validating params, building outgoing requests, interpreting bid responses.
+The kind of module that translates between an auction and one bidder's API: validating params, building outgoing requests, interpreting bid responses.
 _Avoid_: bidder (that's the demand partner itself), integration, connector
 
 ## Flagged ambiguities
