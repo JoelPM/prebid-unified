@@ -40,6 +40,26 @@ _Avoid_: SPI, extension point, hook (for the whole contract)
 The kind of module that translates between an auction and one bidder's API: validating params, building outgoing requests, interpreting bid responses.
 _Avoid_: bidder (that's the demand partner itself), integration, connector
 
+**Platform**:
+A specific runtime inside an Environment, such as Node, Bun, Deno, Cloudflare Workers, Fastly Compute or a web browser.
+_Avoid_: runtime (vague), Environment (that's the kind of place, not the product)
+
+**Platform Binding**:
+The Core code that implements the Capabilities on one Platform. Core calls Platform APIs only through a Platform Binding.
+_Avoid_: platform adapter (collides with Adapter), shim, driver
+
+**Capability**:
+A service Core needs from a Platform, behind an interface Core owns: outbound fetch, key/value storage, Device Storage, clock, Deferred Work, logging and metrics, and in Browser only Rendering, Script Loading and Consent Collection. Geo is optional.
+_Avoid_: feature (that's what Core and Vendor Modules provide), service
+
+**Deployment**:
+The set of Environments one Operator configures together in one config. Each Core feature and Vendor Module is assigned to one or more Environments in it, and Core carries data between Environments as OpenRTB.
+_Avoid_: placement (collides with OpenRTB), install, instance
+
+**External Client**:
+Software outside Prebid Unified that calls a Server or Edge Environment through an external contract and brings its own Capabilities, e.g. AMP, Prebid Mobile, a CTV player or an ad server.
+_Avoid_: caller, consumer, integration
+
 ## Flagged ambiguities
 
 - "Module" means a build unit in Prebid.js (`modules/*.js`) and a hook-based plugin in PBS; both cover Core and Vendor code. Say **Vendor Module** or name the Core part; don't say bare "module".
