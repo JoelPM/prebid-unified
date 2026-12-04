@@ -2,3 +2,4 @@
 /prebid-server/
 /prebid-server-java/
 .DS_Store
+/.claude/worktrees/
