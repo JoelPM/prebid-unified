@@ -1,0 +1,9 @@
+# PROTOTYPE — throwaway (JoelPM/prebid-unified#9)
+authors = []
+description = "PROTOTYPE: TypeScript 10-bidder auction CPU on Fastly Compute (StarlingMonkey)"
+language = "javascript"
+manifest_version = 3
+name = "prebid-unified-fastly-cpu-prototype"
+
+[scripts]
+build = "npx esbuild src/index.ts --bundle --format=esm --platform=neutral --external:fastly:* --loader:.json=json --outfile=bin/index.js && npx js-compute-runtime bin/index.js bin/main.wasm"
