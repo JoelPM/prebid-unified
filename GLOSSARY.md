@@ -29,7 +29,7 @@ Code a Vendor owns that an Operator opts into, usually because the Operator has 
 _Avoid_: contribution, integration, plugin
 
 **Kind**:
-The shape of a module, such as Adapter, RTD Module, ID Module or Analytics Module. Kind is independent of ownership: SharedID is a Core ID Module.
+The shape of a module, from a closed list: Adapter, ID Module, RTD Module, Analytics Module, Video Provider, Ad Server Module and Stage Module. Kind is independent of ownership: SharedID is a Core ID Module. Each Vendor Module is exactly one Kind.
 _Avoid_: type, category
 
 **Public API**:
@@ -59,6 +59,18 @@ _Avoid_: placement (collides with OpenRTB), install, instance
 **External Client**:
 Software outside Prebid Unified that calls a Server or Edge Environment through an external contract and brings its own Capabilities, e.g. AMP, Prebid Mobile, a CTV player or an ad server.
 _Avoid_: caller, consumer, integration
+
+**Stage Module**:
+The general Kind: a module that runs at named stages of the auction pipeline and returns changes or rejections, but never creates bids. Ad-quality scanning and bid filtering are Stage Modules.
+_Avoid_: hook module, general module, plugin
+
+**Video Provider**:
+The Kind of module that integrates a video player with the auction.
+_Avoid_: player adapter, video module
+
+**Ad Server Module**:
+The Kind of module that turns winning bids into an ad server's request, e.g. ad-server key-values or a video ad tag URL.
+_Avoid_: ad server adapter, ad-server video
 
 ## Flagged ambiguities
 
