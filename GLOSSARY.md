@@ -64,6 +64,10 @@ _Avoid_: caller, consumer, integration
 The general Kind: a module that runs at named stages of the auction pipeline and returns changes or rejections, but never creates bids. Ad-quality scanning and bid filtering are Stage Modules.
 _Avoid_: hook module, general module, plugin
 
+**Stage**:
+A named point in the auction pipeline where Stage Modules run, from a fixed list that is the same in every Environment: entrypoint, raw_auction_request, processed_auction_request, bidder_request, raw_bidder_response, processed_bidder_response, all_processed_bid_responses, auction_response, exitpoint.
+_Avoid_: hook point, hook (for the stage itself)
+
 **Video Provider**:
 The Kind of module that integrates a video player with the auction.
 _Avoid_: player adapter, video module
