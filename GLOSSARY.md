@@ -56,6 +56,18 @@ _Avoid_: feature (that's what Core and Vendor Modules provide), service
 The set of Environments one Operator configures together in one config. Each Core feature and Vendor Module is assigned to one or more Environments in it, and Core carries data between Environments as OpenRTB.
 _Avoid_: placement (collides with OpenRTB), install, instance
 
+**Handoff**:
+One Environment passing part of an auction to another Environment in the same Deployment, which returns its bids for the caller to pick winners from.
+_Avoid_: delegation, forwarding, proxying
+
+**Backpressure**:
+A receiving Environment declining work, because it is overloaded or at a Platform limit, so that its caller takes the work on instead.
+_Avoid_: throttling, degradation (nothing degrades: work moves)
+
+**Fallback Environment**:
+The second Environment a Core feature or Vendor Module is assigned to in a Deployment, which runs it when the preferred Environment applies Backpressure. In any one auction a module runs in exactly one of them.
+_Avoid_: backup, secondary placement
+
 **External Client**:
 Software outside Prebid Unified that calls a Server or Edge Environment through an external contract and brings its own Capabilities, e.g. AMP, Prebid Mobile, a CTV player or an ad server.
 _Avoid_: caller, consumer, integration
