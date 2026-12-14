@@ -76,6 +76,10 @@ _Avoid_: player adapter, video module
 The Kind of module that turns winning bids into an ad server's request, e.g. ad-server key-values or a video ad tag URL.
 _Avoid_: ad server adapter, ad-server video
 
+**Known Difference**:
+A written, intended departure of Prebid Unified's behavior from a Host's, pinned in the parity harness.
+_Avoid_: deviation, incompatibility, bug (a Known Difference is deliberate)
+
 ## Flagged ambiguities
 
 - "Module" means a build unit in Prebid.js (`modules/*.js`) and a hook-based plugin in PBS; both cover Core and Vendor code. Say **Vendor Module** or name the Core part; don't say bare "module".
