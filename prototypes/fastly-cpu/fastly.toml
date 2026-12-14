@@ -1,9 +1,14 @@
-# PROTOTYPE — throwaway (JoelPM/prebid-unified#9)
+# This file describes a Fastly Compute package. To learn more visit:
+# https://www.fastly.com/documentation/reference/compute/fastly-toml
+
 authors = []
 description = "PROTOTYPE: TypeScript 10-bidder auction CPU on Fastly Compute (StarlingMonkey)"
 language = "javascript"
 manifest_version = 3
 name = "prebid-unified-fastly-cpu-prototype"
+service_id = "Z6FMYuss89n4UO9S4xqEyP"
+
+[local_server]
 
 [scripts]
-build = "npx esbuild src/index.ts --bundle --format=esm --platform=neutral --external:fastly:* --loader:.json=json --outfile=bin/index.js && npx js-compute-runtime bin/index.js bin/main.wasm"
+  build = "npx esbuild src/index.ts --bundle --format=esm --platform=neutral --external:fastly:* --loader:.json=json --outfile=bin/index.js --define:BUILD='\"'$BUILD'\"' && npx js-compute-runtime $JSCR_FLAGS bin/index.js bin/main.wasm"

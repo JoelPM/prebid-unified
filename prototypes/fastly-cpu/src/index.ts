@@ -10,9 +10,11 @@
 // Every response carries x-vcpu-ms (vCpuTime() at the end of the handler) and x-vcpu-start.
 /// <reference types="@fastly/js-compute" />
 import { vCpuTime } from 'fastly:compute';
+import { Backend } from 'fastly:backend';
 import REQ10 from '../fixtures/auction-10.json';
 import STUB_RESP from '../fixtures/stub-resp.json';
 
+declare const BUILD: string;
 const REQ10_RAW = JSON.stringify(REQ10);
 const CANNED = JSON.stringify(STUB_RESP);
 
@@ -126,14 +128,14 @@ async function gzipBytes(s: string): Promise<ArrayBuffer> {
 
 let canned = false;
 let backendCalls = 0;
-async function post(uri: string, body: unknown, gzip: boolean, timeoutMs: number): Promise<{ status: number; body: string }> {
+async function post(uri: string, body: unknown, gzip: boolean, _timeoutMs: number): Promise<{ status: number; body: string }> {
   const json = JSON.stringify(body);
   const payload: string | ArrayBuffer = gzip ? await gzipBytes(json) : json;
   if (canned) return { status: 200, body: CANNED };
   const headers: Record<string, string> = { 'Content-Type': 'application/json;charset=utf-8', Accept: 'application/json' };
   if (gzip) headers['Content-Encoding'] = 'gzip';
   backendCalls++;
-  const res = await fetch(uri, { method: 'POST', headers, body: payload, signal: AbortSignal.timeout(timeoutMs) } as RequestInit);
+  const res = await fetch(uri, { method: 'POST', headers, body: payload } as RequestInit);
   return { status: res.status, body: await res.text() };
 }
 
@@ -159,7 +161,7 @@ async function runBidder(bidder: string, req: BidRequest, tmax: number, stub: st
   for (const r of results) {
     if (r.status === 'rejected') { errs.push(String(r.reason)); continue; }
     if (r.value.status === 204) continue;
-    if (r.value.status !== 200) { errs.push(`status ${r.value.status}`); continue; }
+    if (r.value.status !== 200) { errs.push(`status ${r.value.status}: ${r.value.body.slice(0, 200)}`); continue; }
     const resp = JSON.parse(r.value.body) as BidResponse;
     for (const tb of (adapter.makeBids ?? defaultBids)(breq, resp)) {
       const b = tb.bid;
@@ -223,7 +225,7 @@ async function handle(event: FetchEvent): Promise<Response> {
   const req = event.request;
   const url = new URL(req.url);
   const done = (status: number, body: string, extra: Record<string, string> = {}) =>
-    new Response(body, { status, headers: { 'content-type': 'application/json', 'x-vcpu-start': String(start), 'x-vcpu-ms': String(vCpuTime()), ...extra } });
+    new Response(body, { status, headers: { 'content-type': 'application/json', 'x-vcpu-start': String(start), 'x-vcpu-ms': String(vCpuTime()), 'x-build': BUILD, ...extra } });
 
   if (url.pathname.startsWith('/stub/')) {
     await req.arrayBuffer();
@@ -232,8 +234,27 @@ async function handle(event: FetchEvent): Promise<Response> {
   if (url.pathname === '/openrtb2/auction' && req.method === 'POST') {
     canned = url.searchParams.get('canned') === '1';
     const raw = await req.text();
-    const r = await auction(raw || REQ10_RAW, `https://${url.host}/stub`);
+    const r = await auction(raw || REQ10_RAW, `https://${url.searchParams.get("stubhost") ?? url.host}/stub`);
     return done(r.status, r.body, { 'x-backend-calls': String(backendCalls) });
+  }
+  if (url.pathname === '/probe') {
+    const target = url.searchParams.get('host') ?? 'www.fastly.com';
+    const out: Record<string, string> = {};
+    try { const r = await fetch(`https://${target}/`); out.implicit = `${r.status} ${r.headers.get('server') ?? ''}`; } catch (e) { out.implicit = String(e); }
+    try {
+      const be = new Backend({ name: `probe-${target}`, target, hostOverride: target, useSSL: true, sniHostname: target, certificateHostname: target });
+      const r = await fetch(`https://${target}/`, { backend: be } as RequestInit); out.explicit = `${r.status} ${r.headers.get('server') ?? ''}`;
+    } catch (e) { out.explicit = String(e); }
+    const t = `https://${target}/stub/openx`;
+    const tries: [string, RequestInit][] = [
+      ['post-plain', { method: 'POST', body: '{}' }],
+      ['post-json-hdr', { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json;charset=utf-8', Accept: 'application/json' } }],
+      ['post-gzip', { method: 'POST', body: await gzipBytes('{}'), headers: { 'Content-Encoding': 'gzip' } }],
+    ];
+    for (const [k, init] of tries) { try { const r = await fetch(t, init); out[k] = `${r.status} ${(await r.text()).slice(0, 80)}`; } catch (e) { out[k] = String(e); } }
+    const par = await Promise.allSettled(Array.from({ length: 12 }, () => fetch(t, { method: 'POST', body: '{}' }).then((r) => r.status)));
+    out.parallel12 = par.map((x) => (x.status === 'fulfilled' ? x.value : String(x.reason))).join(',');
+    return done(200, JSON.stringify(out));
   }
   if (url.pathname === '/bench') {
     canned = true;

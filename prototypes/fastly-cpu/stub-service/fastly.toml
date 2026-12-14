@@ -1,0 +1,14 @@
+# This file describes a Fastly Compute package. To learn more visit:
+# https://www.fastly.com/documentation/reference/compute/fastly-toml
+
+authors = []
+description = "PROTOTYPE: TypeScript 10-bidder auction CPU on Fastly Compute (StarlingMonkey)"
+language = "javascript"
+manifest_version = 3
+name = "prebid-unified-fastly-cpu-stub"
+service_id = "vJX7XeAjsfk396l1GcHNhV"
+
+[local_server]
+
+[scripts]
+  build = "../node_modules/.bin/esbuild ../src/index.ts --bundle --format=esm --platform=neutral --external:fastly:* --loader:.json=json --outfile=bin/index.js && ../node_modules/.bin/js-compute-runtime bin/index.js bin/main.wasm"
