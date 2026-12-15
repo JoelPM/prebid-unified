@@ -68,6 +68,10 @@ _Avoid_: throttling, degradation (nothing degrades: work moves)
 The second Environment a Core feature or Vendor Module is assigned to in a Deployment, which runs it when the preferred Environment applies Backpressure. In any one auction a module runs in exactly one of them.
 _Avoid_: backup, secondary placement
 
+**Work List**:
+What a caller asks a receiver to do in a Handoff: the bidders to call, with their params, and the modules to run. The receiver reports any part of it that it didn't do.
+_Avoid_: plan, task list, execution plan (PBS's name for Stage ordering)
+
 **External Client**:
 Software outside Prebid Unified that calls a Server or Edge Environment through an external contract and brings its own Capabilities, e.g. AMP, Prebid Mobile, a CTV player or an ad server.
 _Avoid_: caller, consumer, integration
