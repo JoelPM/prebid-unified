@@ -57,8 +57,12 @@ The set of Environments one Operator configures together in one config. Each Cor
 _Avoid_: placement (collides with OpenRTB), install, instance
 
 **Handoff**:
-One Environment passing part of an auction to another Environment in the same Deployment, which returns its bids for the caller to pick winners from.
-_Avoid_: delegation, forwarding, proxying
+One Environment passing part of an auction to another Environment, in the same Deployment or run by a Delegate, which returns its bids for the caller to pick winners from. The caller can take back any work the receiver doesn't do; an External Client can't.
+_Avoid_: forwarding, proxying
+
+**Delegate**:
+An Operator that runs an Environment for other Operators' Deployments, e.g. a host company running a Server for many publishers. The Delegate's Environment belongs to the Delegate's own Deployment and applies the Delegate's config.
+_Avoid_: host (collides with Host), host company (as a term), partner
 
 **Backpressure**:
 A receiving Environment declining work, because it is overloaded or at a Platform limit, so that its caller takes the work on instead.
