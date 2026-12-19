@@ -80,6 +80,10 @@ _Avoid_: plan, task list, execution plan (PBS's name for Stage ordering)
 Software outside Prebid Unified that calls a Server or Edge Environment through an external contract and brings its own Capabilities, e.g. AMP, Prebid Mobile, a CTV player or an ad server.
 _Avoid_: caller, consumer, integration
 
+**Migration Shim**:
+Opt-in Core code that translates one of a Host's external contracts, frozen at a named Host version, to and from Prebid Unified's own external contract, e.g. PBS's `/openrtb2/auction` or the `pbjs` page API. It has no auction behavior of its own.
+_Avoid_: compatibility mode, legacy layer, adapter, shim (alone)
+
 **Stage Module**:
 The general Kind: a module that runs at named stages of the auction pipeline and returns changes or rejections, but never creates bids. Ad-quality scanning and bid filtering are Stage Modules.
 _Avoid_: hook module, general module, plugin
