@@ -36,6 +36,10 @@ _Avoid_: type, category
 The data a module declares about itself, separate from its code: identity, Kind, owner, versions, its part for each Environment with the Capabilities and fetch origins that part uses, its params and config schemas, and its privacy disclosures. Every Core feature has one too, with or without a Kind.
 _Avoid_: spec (Prebid.js's name for an Adapter's code object), bidder-info, descriptor
 
+**Part**:
+The piece of a module's Manifest for one or more Environments: the code it runs there, its Capabilities, fetch origins and Device Storage keys, and any Kind-specific settings that differ by Environment. A module can be assigned only to Environments it has a Part for. Code never learns which Environment it runs in; when behavior must differ, Parts name different code.
+_Avoid_: profile, extension, variant, target
+
 **Public API**:
 The documented, versioned contracts Vendor Modules build against, including any hook registration; only Public API types cross it. Core may use it too, and also has internal contracts that are not Public API.
 _Avoid_: SPI, extension point, hook (for the whole contract)
