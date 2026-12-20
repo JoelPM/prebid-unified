@@ -105,6 +105,9 @@ export interface BuildRequestsInput<Params> {
   readonly imps: readonly AdapterImp<Params>[];
   readonly storage?: DeviceStorageRead;
   readonly page?: PageInfo;
+  // v3 (rubicon): multibid is a Core feature; Core strips ext.prebid, so it hands the Adapter
+  // this bidder's limit (PBS `ext.prebid.multibid[].maxbids`, Prebid.js `bidLimit`).
+  readonly maxBids?: number;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -140,6 +143,9 @@ export interface InterpretResponseInput {
   readonly sent: DeepReadonly<OutgoingRequest>;
   /** The BuildRequestsInput.request, for imp lookups. */
   readonly request: DeepReadonly<BidRequest>;
+  // v3 (rubicon): the AdapterImps this request covers (by sent.impIds), so params can affect
+  // interpretation (PBS-Go Rubicon's per-imp debug.cpmoverride) without being echoed in the body.
+  readonly imps?: readonly AdapterImp<unknown>[];
   /**
    * Only 200 responses reach the Adapter by default: Core turns 204 into "no bid" and any other
    * status into a `bad-response` outcome (Manifest `handlesStatus: true` opts out). The body is

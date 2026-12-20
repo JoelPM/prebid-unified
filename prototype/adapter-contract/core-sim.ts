@@ -15,6 +15,10 @@ export interface CoreOptions {
   storage?: DeviceStorageRead;
   page?: PageInfo;
   history?: Record<string, AdapterImp<unknown>['history']>;
+  // v3 (rubicon): Operator config for the module (validated against Manifest `config`) and the
+  // Core version string, both fixed by PBS-Go's tests.
+  config?: object;
+  prebidVersion?: string;
 }
 export interface CoreOutcome {
   sent: OutgoingRequest[];
@@ -33,9 +37,9 @@ export function contextFor<P>(m: AdapterManifest<P>, env: Environment, o: CoreOp
   let n = 0;
   return {
     endpoint: o.endpointOverride ?? part.endpoint,
-    config: {},
+    config: (o.config ?? {}) as never, // v3 (rubicon)
     partConfig: (part.partConfig ?? {}) as never,
-    prebidVersion: '11.0.0-unified',
+    prebidVersion: o.prebidVersion ?? '11.0.0-unified', // v3 (rubicon)
     convertCurrency: (amount, from, to) => {
       if (from === to) return amount;
       if (o.rates) { const r = o.rates[from]?.[to] ?? (o.rates[to]?.[from] ? 1 / o.rates[to][from] : undefined); return r === undefined ? undefined : amount * r; }
@@ -98,7 +102,12 @@ export function runBidder<Params, P>(
   } : undefined;
   const page = env === 'browser' ? o.page : undefined;
 
-  const built = code.buildRequests({ request: visible, imps, storage, page }, ctx);
+  // v3 (rubicon): this bidder's multibid limit, read before ext.prebid is stripped.
+  const mb = ((request.ext?.prebid as { multibid?: { bidder?: string; bidders?: string[]; maxbids?: number }[] } | undefined)?.multibid ?? [])
+    .find(m => m.bidder === manifest.code || m.bidders?.includes(manifest.code));
+  const maxBids = mb?.maxbids;
+
+  const built = code.buildRequests({ request: visible, imps, storage, page, ...(maxBids !== undefined ? { maxBids } : {}) }, ctx);
   out.errors.push(...(built.errors ?? []));
   built.requests.forEach((sent, i) => {
     const origin = new URL(sent.url).origin;
@@ -116,7 +125,7 @@ export function runBidder<Params, P>(
     const body = (manifest.parts[env]?.responseFormat ?? manifest.adapter.responseFormat) === 'openrtb' ? normalizeOrtb(http.body) : http.body;
     if (body === undefined) return;
     const res = code.interpretResponse({
-      sent, request: visible, body,
+      sent, request: visible, body, imps: imps.filter(i => sent.impIds.includes(i.imp.id)), // v3 (rubicon)
       http: { status: http.status, header: n => http.headers?.[n.toLowerCase()] },
     }, ctx);
     out.errors.push(...(res.errors ?? []));
