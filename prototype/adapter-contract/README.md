@@ -15,7 +15,76 @@ node prototype/adapter-contract/run.ts --verbose  # also dumps dropped imps, err
 | [`smaato/`](smaato) | Smaato ported once ([`adapter.ts`](smaato/adapter.ts)) |
 | [`kargo/`](kargo) | Kargo: [`server.ts`](kargo/server.ts) (OpenRTB passthrough) and [`browser.ts`](kargo/browser.ts) (Kraken), chosen per part in [`manifest.ts`](kargo/manifest.ts) |
 | [`core-sim.ts`](core-sim.ts) | Just enough Core to drive it: param extraction, schema, floors, status, media type, syncs |
+| [`ix/`](ix), [`rubicon/`](rubicon), [`pubmatic/`](pubmatic) | Round 3 ports, each with a `FINDINGS.md` |
+| [`harness.ts`](harness.ts), `*/suite.ts` | Fixture runner; each adapter folder registers itself |
 | [`fixtures/`](fixtures) | Each bidder's PBS-Go fixtures, copied unchanged (Smaato's and Kargo's prefixed with their folder) |
+
+## Round 3: Index (IX), Magnite and PubMatic, and where the six adapters land
+
+Three of the biggest Prebid adapters, each ported by a separate session against the round-2 contract, then merged. Per-adapter detail is in [`ix/FINDINGS.md`](ix/FINDINGS.md), [`rubicon/FINDINGS.md`](rubicon/FINDINGS.md) and [`pubmatic/FINDINGS.md`](pubmatic/FINDINGS.md).
+
+```
+node prototype/adapter-contract/run.ts              # all six
+node prototype/adapter-contract/run.ts --only=ix    # one
+```
+
+| Adapter | Server part vs its PBS-Go fixtures | Code files (lines) | Was (Prebid.js + PBS-Go) |
+|---|---|---|---|
+| OpenX | 9 pass, 1 KD (of 10) | 1 (90) | 206 + 315 |
+| Smaato | 20 pass, 9 pass\*, 12 KD (of 41) | 1 (127) | 413 + ~660 |
+| Kargo | 4 pass, 1 KD (of 5) | **2** (28 + 145) | 530 + 92 |
+| IX | 26 pass, 5 pass\*, 5 KD (of 36) | **2** (121 + 179, Browser core paths only) | 2,028 + 467 |
+| Magnite (`rubicon`) | 13 pass, 2 pass\* (of 15) | **2** (201 + 168, + 118 of size IDs) | 1,275 + 1,125 |
+| PubMatic | 18 pass, 3 pass\*, 2 KD (of 23) | 1 (266) | 883 + 719 |
+| **Total** | **90 pass, 19 pass\*, 21 KD, 0 fail (of 130)** | | |
+
+Prebid.js has two Magnite adapters. `rubiconBidAdapter.js` (bidder code `rubicon`, which both PBS Hosts also use) is the one ported here: GET "fastlane" requests for banner, and video/native posted to Magnite's own hosted Prebid Server. `magniteBidAdapter.js` (bidder code `magnite`, added 2026-03) is the newer OpenRTB adapter; porting it would mean a third code file.
+
+### The five open decisions, across all six
+
+| Decision | OpenX | Smaato | Kargo | IX | Magnite | PubMatic | Verdict |
+|---|---|---|---|---|---|---|---|
+| 1. Code never sees the Environment | 1 file + `partConfig` | 1 file + `partConfig` | 2 files | 2 files | 2 files | 1 file + `partConfig` | **Holds for all 6.** Half need a code file per part. Two of the one-file ports carry a boolean in `partConfig` that is an Environment check by another name |
+| 2a. Server `/cookie_sync` from Manifest data | fits | fits | fits | fits | fits | fits | **Holds** (PBS already does this) |
+| 2b. Browser syncs from Manifest data | ✗ (`delDomain`) | fits | ✗ (storage, seed, opt-out) | ½ (iframe yes; image needs `siteId`, Core config, response) | fits | ✗ (`publisherId`) | **2½ of 6 fit.** Data alone isn't enough in Browser |
+| 3. No PAAPI output | 1 KD | | | 3 KD (1 changes bids) | | 1 KD | Costs 5 KDs; acceptable |
+| 4. Only 200s reach the Adapter | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **Holds.** Nobody needed `handlesStatus` |
+| 5. Params beside the imp | ✓ | ✓ | re-adds to `imp.ext.bidder` | re-adds to `imp.ext.bidder` | needs params at response time | has **request-level** params | **Holds**, with three gaps (below) |
+
+### What all six say about the contract
+
+1. **"Part" is the unit, not the Adapter.** Round 2 moved `code` and `responseFormat` into Manifest parts. Round 3 adds `mediaTypes` (Magnite's Browser part serves only banner) and `userSync` (IX's Browser and Server sync URLs differ). Proposal: every field in the Adapter's Manifest section may be set per part, with the section-level value as the default.
+2. **Stripping `ext.prebid` means handing Core facts back explicitly.** Each port needed one or more back:
+   - ad unit code (Kargo, OpenX);
+   - page and history counters (Kargo);
+   - calling channel (IX);
+   - multibid limit (Magnite);
+   - bidder code / alias and allowed alternate bidder codes (PubMatic);
+   - request-level bidder params (PubMatic, and Magnite's request-level debug override).
+
+   They arrived as one-off fields. They belong in **one typed, versioned "auction facts" object** in the Public API, the Core-owned non-OpenRTB data that [Which typed OpenRTB model does Core use, and where does non-OpenRTB data live?](https://github.com/JoelPM/prebid-unified/issues/20) is about.
+3. **Params have three scopes, not one.**
+   - **Per imp:** as now.
+   - **Per request:** PubMatic's `wrapper` (from `ext.prebid.bidderparams`) and "first non-empty `publisherId`". These want a `requestParams` schema in the Manifest.
+   - **At response time:** Magnite's `cpmoverride`. `interpretResponse` now gets the imps it covers.
+4. **No Adapter state.** Three ports carried state from one auction to the next: Kargo's session ID, PubMatic's `cpmAdjustment` (counted in `onBidWon`, sent on the next request) and IX's `vpd`. The contract keeps refusing state. Core supplies page facts, and Core can supply PubMatic's adjustment data, since Core knows original vs converted CPM.
+5. **Floors: one number per imp isn't enough.** IX and PubMatic send floors per size or per format, which `imp.bidfloor` can't carry. IX added `AdapterImp.floors[]`. This is a Core floors question, not an Adapter one.
+6. **Storage writes and renderers now exist.**
+   - **Storage writes:** IX writes `localStorage`, via `storageWrites` to declared keys only, applied by Core.
+   - **Renderers:** IX and PubMatic (outstream) want to ship a renderer. IX added `AdapterBid.renderer` (Browser only, origin declared). PubMatic's Blue Billywig renderer stays a Known Difference. Whether renderers belong to Adapters or to Video Provider / Rendering is still open.
+7. **Config is secret by default.** Magnite's Server config holds XAPI basic-auth credentials. A part must receive only the config keys it declares, and the Manifest can mark a key `x-secret`.
+8. **Core should drop bids on imps the bidder wasn't sent.** PBS-Go hands `MakeBids` the unfiltered request, so IX bids on an imp Core had dropped. The contract gives the Adapter only what was sent, and Core should reject such bids for every Adapter.
+9. **A Public API helper for raw JSON members.** IX and PubMatic each wrote code to cut a member out of a JSON string without re-serializing it, to keep native `adm` byte-equal; prebid-core hit the same thing. One helper would save every native bidder from writing it.
+10. **One Adapter already does a Handoff.** Prebid.js's `rubicon` sends video/native to Magnite's own Prebid Server from inside the Adapter. Under [ADR 0003](../../docs/adr/0003-handoff-is-the-external-contract-with-a-work-list.md) that's a Delegate Handoff, so it becomes Deployment config, not Adapter code.
+
+### Fixture-corpus problems the parity harness will meet
+
+- **Missing input:** fixtures with no bidder params (Kargo), or no `request.ext`, which changes PubMatic's output.
+- **Imps PBS's own validation rejects:** for example an imp with no media type (Kargo).
+- **Keys PBS-Go reads case-insensitively:** `httpcalls` in lower case (IX).
+- **Placeholders:** a literal `"uri"` endpoint (Magnite).
+- **Hidden order dependence:** Magnite's Go adapter walks imps through a map, but every fixture has one imp, so the tests never see the random order.
+- **Error text:** where Core raises the error now, the text differs, so the harness should compare an error's kind and imp, not its text.
 
 ## Round 2: Smaato and Kargo
 
