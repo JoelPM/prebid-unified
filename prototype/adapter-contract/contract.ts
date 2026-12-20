@@ -1,0 +1,203 @@
+// PROTOTYPE, throwaway. A stub of the Public API's Adapter contract, to react to.
+// Ticket: "What is the Adapter contract?" (JoelPM/prebid-unified#16). Never merged.
+//
+// Shape in one line: an Adapter is two pure functions over OpenRTB, plus a Manifest section.
+// It never fetches, never touches a Platform, never mutates its input. Core does the rest.
+
+// ---------------------------------------------------------------------------------------------
+// OpenRTB (minimal stand-in; which typed model Core uses is a separate ticket)
+// ---------------------------------------------------------------------------------------------
+
+export type Ext = Record<string, unknown>;
+export interface Format { w?: number; h?: number }
+export interface Banner { format?: Format[]; w?: number; h?: number; ext?: Ext }
+export interface Video { mimes?: string[]; protocols?: number[]; w?: number; h?: number; ext?: Ext; [k: string]: unknown }
+export interface Native { request?: string; ver?: string; ext?: Ext }
+export interface Imp {
+  id: string; banner?: Banner; video?: Video; native?: Native;
+  tagid?: string; bidfloor?: number; bidfloorcur?: string; instl?: number; rwdd?: number; ext?: Ext;
+}
+export interface BidRequest {
+  id: string; imp: Imp[]; at?: number; test?: number; cur?: string[];
+  site?: Ext; app?: Ext; device?: Ext & { dnt?: number }; user?: Ext; regs?: Ext & { coppa?: number }; source?: Ext;
+  ext?: Ext;
+}
+export interface Bid {
+  id: string; impid: string; price: number; adm?: string; crid?: string; w?: number; h?: number;
+  mtype?: number; cat?: string[]; dur?: number; adomain?: string[]; ext?: Ext; [k: string]: unknown;
+}
+export interface BidResponse { id?: string; seatbid?: { seat?: string; bid?: Bid[] }[]; cur?: string; nbr?: number; ext?: Ext }
+
+export type DeepReadonly<T> =
+  T extends (infer U)[] ? readonly DeepReadonly<U>[] :
+  T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+
+export type Environment = 'browser' | 'server' | 'edge';
+export type MediaType = 'banner' | 'video' | 'native' | 'audio';
+
+// ---------------------------------------------------------------------------------------------
+// What Core hands the Adapter
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Read-only context. Deliberately does NOT include the Environment: an Adapter's output depends
+ * only on its input, so the same fixture gives the same request in Browser, Server and Edge, and
+ * a Handoff can move the Adapter without changing what the bidder sees. What differs per
+ * Environment is data in the Manifest part (`partConfig`, endpoint), not a branch in code.
+ */
+export interface AdapterContext<Config, PartConfig> {
+  /** The endpoint Core resolved: Manifest part default, overridden by the Operator. */
+  readonly endpoint: string;
+  /** Operator/account config, validated against the Manifest's `config` schema. */
+  readonly config: DeepReadonly<Config>;
+  /** Static per-Environment data from the Manifest part. */
+  readonly partConfig: DeepReadonly<PartConfig>;
+  readonly prebidVersion: string;
+  /** Core's currency service. undefined = no rate. */
+  convertCurrency(amount: number, from: string, to: string): number | undefined;
+}
+
+/**
+ * One imp this bidder was asked to bid on, with its params already pulled out of
+ * `imp.ext.prebid.bidder.<code>` / `imp.ext.bidder`, validated against the Manifest's JSON Schema
+ * (invalid params never reach the Adapter: Core drops that bidder for that imp and records an
+ * outcome), and typed. `imp.ext.prebid` and `imp.ext.bidder` are stripped from `imp`.
+ * `imp.bidfloor` is already in the Manifest's `floorCurrency` if one is declared.
+ */
+export interface AdapterImp<Params> {
+  readonly imp: DeepReadonly<Imp>;
+  readonly params: DeepReadonly<Params>;
+}
+
+export interface BuildRequestsInput<Params> {
+  /**
+   * The redacted BidRequest this bidder may see (consent/activity controls already applied,
+   * the bidder_request Stage already run), with `imp` = only this bidder's imps, in order, and
+   * `ext.prebid` stripped. In every Environment, including Browser: Browser Core converts ad units
+   * to OpenRTB before any Adapter runs (Prebid.js's ortbConverter becomes Core).
+   */
+  readonly request: DeepReadonly<BidRequest>;
+  readonly imps: readonly AdapterImp<Params>[];
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the Adapter returns
+// ---------------------------------------------------------------------------------------------
+
+/** A request for Core's scheduler to send. Core serializes, compresses, applies timeouts,
+ *  enforces the Manifest's fetch origins and the Platform's fan-out limit. */
+export interface OutgoingRequest {
+  method: 'GET' | 'POST';
+  url: string;
+  headers?: Record<string, string>;
+  /** An object is sent as JSON; a string as-is. */
+  body?: unknown;
+  /** Which imps this request covers; Core uses it for outcomes and timeouts. */
+  impIds: string[];
+}
+
+export interface AdapterError {
+  kind: 'bad-input' | 'bad-response' | 'internal';
+  message: string;
+  impId?: string;
+}
+
+export interface BuildRequestsResult {
+  requests: OutgoingRequest[];
+  /** Imps skipped or requests not built; each becomes a recorded outcome, never a throw. */
+  errors?: AdapterError[];
+}
+
+export interface InterpretResponseInput {
+  /** What buildRequests produced for this call. */
+  readonly sent: DeepReadonly<OutgoingRequest>;
+  /** The BuildRequestsInput.request, for imp lookups. */
+  readonly request: DeepReadonly<BidRequest>;
+  /**
+   * Only 200 responses reach the Adapter by default: Core turns 204 into "no bid" and any other
+   * status into a `bad-response` outcome (Manifest `handlesStatus: true` opts out). The body is
+   * parsed by the Manifest's `responseFormat` and, for 'openrtb', typed fields normalized
+   * (null/0/"" = absent; ext as received).
+   */
+  readonly http: { readonly status: number; header(name: string): string | undefined };
+  readonly body: unknown;
+}
+
+export interface BidMeta {
+  networkId?: number; advertiserId?: number; brandId?: number;
+  advertiserDomains?: string[]; [k: string]: unknown;
+}
+
+export interface AdapterBid {
+  bid: Bid;
+  /** Optional: Core derives it from bid.mtype, then from the imp (banner > video > native). */
+  mediaType?: MediaType;
+  /** Goes to bid.ext.prebid.meta. */
+  meta?: BidMeta;
+  seat?: string;
+}
+
+export interface InterpretResponseResult {
+  bids: AdapterBid[];
+  /** Defaults to 'USD'. Core converts to the auction currency. */
+  currency?: string;
+  errors?: AdapterError[];
+}
+
+export interface AdapterCode<Params, Config = {}, PartConfig = {}> {
+  /** Cross-field checks the JSON Schema can't express. Return a reason to drop the imp. */
+  checkParams?(imp: AdapterImp<Params>): string | undefined;
+  buildRequests(input: BuildRequestsInput<Params>, ctx: AdapterContext<Config, PartConfig>): BuildRequestsResult;
+  interpretResponse(input: InterpretResponseInput, ctx: AdapterContext<Config, PartConfig>): InterpretResponseResult;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The Adapter's section of the Manifest (ADR 0005), data only
+// ---------------------------------------------------------------------------------------------
+
+export type ConsentMacro = '{{gdpr}}' | '{{gdpr_consent}}' | '{{us_privacy}}' | '{{gpp}}' | '{{gpp_sid}}' | '{{redirect}}';
+
+export interface UserSyncTemplate {
+  /** URL template; macros: {{gdpr}} {{gdpr_consent}} {{us_privacy}} {{gpp}} {{gpp_sid}} {{redirect}}
+   *  (Server cookie-sync redirect back to /setuid) and {{config.<key>}}. No params, no response data:
+   *  a cookie_sync call has no auction behind it. */
+  url: string;
+  /** Macro the bidder replaces with its user ID in the redirect. */
+  userMacro?: string;
+}
+
+export interface AdapterManifestSection {
+  mediaTypes: MediaType[];
+  /** Where Core sends this Adapter: site/app/dooh. */
+  channels: ('site' | 'app' | 'dooh')[];
+  /** Core converts imp.bidfloor into this currency before the Adapter runs; drops the floor if it can't. */
+  floorCurrency?: string;
+  responseFormat: 'openrtb' | 'json' | 'text';
+  handlesStatus?: boolean;
+  compression?: 'gzip';
+  /** Data-only: Core fires these in Browser and answers /cookie_sync with them on Server/Edge. */
+  userSync?: { iframe?: UserSyncTemplate; image?: UserSyncTemplate };
+  /** Defaults for Browser-facing bid fields Prebid.js needs. */
+  bidDefaults?: { ttl?: number; netRevenue?: boolean };
+}
+
+export interface ManifestPart<PartConfig> {
+  capabilities: ('fetch')[];
+  /** Fixed, config-templated or a subdomain wildcard under a Vendor-named domain. */
+  fetchOrigins: string[];
+  endpoint: string;
+  partConfig?: PartConfig;
+}
+
+export interface AdapterManifest<PartConfig = {}> {
+  code: string;
+  owner: string;
+  version: string;
+  publicApi: string;
+  kind: 'adapter';
+  gvlId?: number;
+  params: object; // JSON Schema
+  config?: object; // JSON Schema
+  parts: Partial<Record<Environment, ManifestPart<PartConfig>>>;
+  adapter: AdapterManifestSection;
+}

@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "OpenX Adapter params (PROTOTYPE: PBS-Go schema plus the Prebid.js-only params)",
+  "description": "A schema which validates params accepted by the Openx adapter",
+  "type": "object",
+  "properties": {
+    "unit": {
+      "type": [
+        "number",
+        "string"
+      ],
+      "description": "The ad unit id.",
+      "minimum": 0,
+      "pattern": "^[0-9]+$"
+    },
+    "delDomain": {
+      "type": "string",
+      "description": "The delivery domain for the customer.",
+      "pattern": "\\.[a-zA-Z]{2,3}$",
+      "format": "hostname"
+    },
+    "platform": {
+      "type": "string",
+      "description": "The platform id for the customer.",
+      "format": "uuid"
+    },
+    "customFloor": {
+      "type": [
+        "number",
+        "string"
+      ],
+      "description": "The minimum CPM price in USD.",
+      "minimum": 0,
+      "pattern": "^[0-9]+(\\.[0-9]+)?$"
+    },
+    "customParams": {
+      "type": "object",
+      "description": "User-defined targeting key-value pairs."
+    },
+    "coppa": {
+      "type": "boolean",
+      "description": "Prebid.js-only today. Prefer regs.coppa."
+    },
+    "test": {
+      "type": "boolean",
+      "description": "Prebid.js-only today."
+    },
+    "doNotTrack": {
+      "type": "boolean",
+      "description": "Prebid.js-only today; documented but never read by its code."
+    },
+    "response_template_name": {
+      "type": "string",
+      "description": "Prebid.js-only today."
+    },
+    "video": {
+      "type": "object",
+      "description": "Prebid.js-only today: overrides imp.video fields."
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "delDomain"
+      ]
+    },
+    {
+      "required": [
+        "platform"
+      ]
+    }
+  ]
+}
