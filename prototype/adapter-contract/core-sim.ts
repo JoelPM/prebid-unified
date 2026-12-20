@@ -5,7 +5,7 @@ import type {
   DeviceStorageRead, Environment, Imp, MediaType, OutgoingRequest, Ext, PageInfo,
 } from './contract.ts';
 
-export interface CoreBid { bid: Bid; type: MediaType; seat?: string; meta?: unknown; ttl?: number; netRevenue?: boolean; video?: { duration?: number; primaryCategory?: string } }
+export interface CoreBid { bid: Bid; type: MediaType; seat?: string; meta?: unknown; ttl?: number; netRevenue?: boolean; video?: { duration?: number; primaryCategory?: string }; dealPriority?: number; targeting?: Record<string, string> }
 
 /** What the harness controls that Core would get from Platforms in real life. */
 export interface CoreOptions {
@@ -15,6 +15,9 @@ export interface CoreOptions {
   storage?: DeviceStorageRead;
   page?: PageInfo;
   history?: Record<string, AdapterImp<unknown>['history']>;
+  /** v3 (pubmatic) */ bidderCode?: string;
+  /** v3 (pubmatic) */ alternateBidderCodes?: readonly string[] | 'all';
+  /** v3 (pubmatic) */ requestParams?: Record<string, unknown>;
 }
 export interface CoreOutcome {
   sent: OutgoingRequest[];
@@ -43,6 +46,8 @@ export function contextFor<P>(m: AdapterManifest<P>, env: Environment, o: CoreOp
     },
     now: () => o.now ?? Date.now(),
     uuid: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
+    bidderCode: o.bidderCode ?? m.code, // v3 (pubmatic)
+    alternateBidderCodes: o.alternateBidderCodes, // v3 (pubmatic)
   };
 }
 
@@ -98,7 +103,7 @@ export function runBidder<Params, P>(
   } : undefined;
   const page = env === 'browser' ? o.page : undefined;
 
-  const built = code.buildRequests({ request: visible, imps, storage, page }, ctx);
+  const built = code.buildRequests({ request: visible, imps, storage, page, requestParams: o.requestParams /* v3 (pubmatic) */ }, ctx);
   out.errors.push(...(built.errors ?? []));
   built.requests.forEach((sent, i) => {
     const origin = new URL(sent.url).origin;
@@ -128,6 +133,11 @@ export function runBidder<Params, P>(
         // Core derives ext.prebid.video for video bids (was PBS-Go getBidVideo in many Adapters).
         video: b.video ?? (type === 'video' ? { duration: b.bid.dur ?? 0, primaryCategory: b.bid.cat?.[0] ?? '' } : undefined),
         ...(env === 'browser' ? { ...manifest.adapter.bidDefaults, ...(b.bid.exp !== undefined ? { ttl: b.bid.exp } : {}), ...(b.netRevenue !== undefined ? { netRevenue: b.netRevenue } : {}) } : {}),
+        // v3 (pubmatic): per-media-type default TTL, deal priority, extra targeting keys.
+        ...(env === 'browser' && b.bid.exp === undefined && (manifest.adapter.bidDefaults as { ttlByMediaType?: Record<string, number> } | undefined)?.ttlByMediaType?.[type] !== undefined
+          ? { ttl: (manifest.adapter.bidDefaults as { ttlByMediaType: Record<string, number> }).ttlByMediaType[type] } : {}),
+        ...(b.dealPriority !== undefined ? { dealPriority: b.dealPriority } : {}),
+        ...(b.targeting ? { targeting: b.targeting } : {}),
       });
     }
   });

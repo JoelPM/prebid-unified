@@ -1,0 +1,141 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "PubMatic Adapter params (PROTOTYPE: PBS-Go schema plus the Prebid.js-only params)",
+  "description": "A schema which validates params accepted by the Pubmatic adapter",
+  "type": "object",
+  "properties": {
+    "publisherId": {
+      "type": "string",
+      "description": "An ID which identifies the publisher"
+    },
+    "adSlot": {
+      "type": "string",
+      "description": "An ID which identifies the ad slot"
+    },
+    "pmzoneid": {
+      "type": "string",
+      "description": "Comma separated zone id. Used im deal targeting & site section targeting. e.g drama,sport"
+    },
+    "kadfloor": {
+      "type": "string",
+      "description": "bid floor value set to imp.bidfloor"
+    },
+    "dctr": {
+      "type": "string",
+      "description": "Deals Custom Targeting, pipe separated key-value pairs e.g key1=V1,V2,V3|key2=v1|key3=v3,v5"
+    },
+    "acat": {
+      "type": "array",
+      "description": "List of allowed categories for a given auction to be sent in request.ext",
+      "items": {
+        "type": "string"
+      }
+    },
+    "wrapper": {
+      "type": "object",
+      "description": "Specifies pubmatic openwrap configuration for a publisher",
+      "properties": {
+        "profile": {
+          "type": "integer",
+          "description": "An ID which identifies the openwrap profile of publisher"
+        },
+        "version": {
+          "type": "integer",
+          "description": "An ID which identifies version of the openwrap profile"
+        }
+      },
+      "required": [
+        "profile"
+      ]
+    },
+    "keywords": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "description": "A key with one or more values associated with it. These are used in buy-side segment targeting.",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      }
+    },
+    "profId": {
+      "type": "string",
+      "description": "Prebid.js-only today: OpenWrap profile, the string twin of wrapper.profile"
+    },
+    "verId": {
+      "type": "string",
+      "description": "Prebid.js-only today: OpenWrap version, the string twin of wrapper.version"
+    },
+    "deals": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Prebid.js-only today: PMP deal ids"
+    },
+    "bcat": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Prebid.js-only today (deprecated: use ortb2.bcat)"
+    },
+    "gender": {
+      "type": "string",
+      "description": "Prebid.js-only today"
+    },
+    "yob": {
+      "type": "string",
+      "description": "Prebid.js-only today"
+    },
+    "lat": {
+      "type": "string",
+      "description": "Prebid.js-only today; never read by its code"
+    },
+    "lon": {
+      "type": "string",
+      "description": "Prebid.js-only today; never read by its code"
+    },
+    "kadpageurl": {
+      "type": "string",
+      "description": "Prebid.js-only today: overrides site.page"
+    },
+    "wiid": {
+      "type": "string",
+      "description": "Prebid.js-only today: OpenWrap impression id"
+    },
+    "currency": {
+      "type": "string",
+      "description": "Prebid.js-only today: floor currency"
+    },
+    "hashedKey": {
+      "type": "string",
+      "description": "Prebid.js-only today: overrides tagid"
+    },
+    "outstreamAU": {
+      "type": "string",
+      "description": "Prebid.js-only today: Blue Billywig outstream renderer unit"
+    },
+    "video": {
+      "type": "object",
+      "description": "Prebid.js-only today: video overrides"
+    }
+  },
+  "required": [
+    "publisherId"
+  ]
+}
