@@ -100,6 +100,18 @@ _Avoid_: hook module, general module, plugin
 A named point in the auction pipeline where Stage Modules run, from a fixed list that is the same in every Environment: entrypoint, raw_auction_request, processed_auction_request, bidder_request, raw_bidder_response, processed_bidder_response, all_processed_bid_responses, auction_response, exitpoint.
 _Avoid_: hook point, hook (for the stage itself)
 
+**Hook**:
+One function of a Stage Module, registered at exactly one Stage under a hook code. A Stage Module may have several Hooks, at one Stage or at several.
+_Avoid_: hook implementation, handler, callback
+
+**Change Set**:
+The changes a module returns, as data, instead of mutating what it was given. Core decides whether and when to apply them.
+_Avoid_: mutation, patch (alone), update
+
+**Stage Plan**:
+The Operator's ordering of Hooks at each Stage: groups that run in sequence, with a timeout each, and Hooks that run in parallel inside a group. It is set per Environment and may be replaced for one account.
+_Avoid_: execution plan (PBS's name), hook sequence, pipeline config
+
 **Video Provider**:
 The Kind of module that integrates a video player with the auction.
 _Avoid_: player adapter, video module
