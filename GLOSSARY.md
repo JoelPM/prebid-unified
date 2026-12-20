@@ -32,6 +32,10 @@ _Avoid_: contribution, integration, plugin
 The shape of a module, from a closed list: Adapter, ID Module, RTD Module, Analytics Module, Video Provider, Ad Server Module and Stage Module. Kind is independent of ownership: SharedID is a Core ID Module. Each Vendor Module is exactly one Kind.
 _Avoid_: type, category
 
+**Manifest**:
+The data a module declares about itself, separate from its code: identity, Kind, owner, versions, its part for each Environment with the Capabilities and fetch origins that part uses, its params and config schemas, and its privacy disclosures. Every Core feature has one too, with or without a Kind.
+_Avoid_: spec (Prebid.js's name for an Adapter's code object), bidder-info, descriptor
+
 **Public API**:
 The documented, versioned contracts Vendor Modules build against, including any hook registration; only Public API types cross it. Core may use it too, and also has internal contracts that are not Public API.
 _Avoid_: SPI, extension point, hook (for the whole contract)
