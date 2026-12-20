@@ -59,6 +59,12 @@ export interface AdapterContext<Config, PartConfig> {
   now(): number;
   /** v2 (Kargo sync seed): a random UUID from Core, deterministic in fixtures. */
   uuid(): string;
+  /** v3 (pubmatic): the code the Operator runs this Adapter under: the Manifest code, or an alias
+   *  the Operator defined (PBS ext.prebid.aliases, which Core strips). PubMatic sends it as wrapper.biddercode. */
+  readonly bidderCode: string;
+  /** v3 (pubmatic): seats the Operator lets this bidder bid as (PBS ext.prebid.alternatebiddercodes,
+   *  Prebid.js bidderSettings.allowedAlternateBidderCodes). undefined = not configured; [] = own code only. */
+  readonly alternateBidderCodes?: readonly string[] | 'all';
 }
 
 /**
@@ -114,6 +120,9 @@ export interface BuildRequestsInput<Params> {
   // v3 (rubicon): multibid is a Core feature; Core strips ext.prebid, so it hands the Adapter
   // this bidder's limit (PBS `ext.prebid.multibid[].maxbids`, Prebid.js `bidLimit`).
   readonly maxBids?: number;
+  /** v3 (pubmatic): request-level params for this bidder (PBS ext.prebid.bidderparams.<code>,
+   *  which Core strips with ext.prebid). Not yet schema'd in the Manifest. */
+  readonly requestParams?: DeepReadonly<Record<string, unknown>>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -181,6 +190,10 @@ export interface AdapterBid {
   /** v3 (ix outstream): a renderer script for Browser Core's Rendering to load through Script
    *  Loading; its origin must be declared like a fetch origin. Browser only. */
   renderer?: { url: string };
+  /** v3 (pubmatic `ext.prebiddealpriority`): PBS deal tier priority. */
+  dealPriority?: number;
+  /** v3 (pubmatic `hb_buyid_pubmatic`): extra ad server targeting keys for this bid. */
+  targeting?: Record<string, string>;
 }
 
 export interface InterpretResponseResult {
@@ -203,7 +216,7 @@ export interface AdapterCode<Params, Config = {}, PartConfig = {}> {
   onEvent?(event: AdapterEvent, ctx: AdapterContext<Config, PartConfig>): OutgoingRequest[];
   /** v2 ALTERNATIVE to data-only syncs (Kargo): Browser-part code computing sync URLs from its own
    *  storage. Server/Edge still answer /cookie_sync from the Manifest templates. */
-  userSyncs?(input: { storage?: DeviceStorageRead; consent: SyncConsent }, ctx: AdapterContext<Config, PartConfig>): { type: 'iframe' | 'image'; url: string }[];
+  userSyncs?(input: { storage?: DeviceStorageRead; consent: SyncConsent; /** v3 (pubmatic: sync URL carries publisherId) */ params?: readonly DeepReadonly<Params>[] }, ctx: AdapterContext<Config, PartConfig>): { type: 'iframe' | 'image'; url: string }[];
 }
 
 export type AdapterEvent =
@@ -240,7 +253,7 @@ export interface AdapterManifestSection {
   /** Data-only: Core fires these in Browser and answers /cookie_sync with them on Server/Edge. */
   userSync?: { iframe?: UserSyncTemplate; image?: UserSyncTemplate };
   /** Defaults for Browser-facing bid fields Prebid.js needs. */
-  bidDefaults?: { ttl?: number; netRevenue?: boolean };
+  bidDefaults?: { ttl?: number; netRevenue?: boolean; /** v3 (pubmatic: banner 360, video/native 1800) */ ttlByMediaType?: Partial<Record<MediaType, number>> };
 }
 
 export interface ManifestPart<PartConfig> {
