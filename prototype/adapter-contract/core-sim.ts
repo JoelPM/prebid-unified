@@ -5,7 +5,7 @@ import type {
   DeviceStorageRead, Environment, Imp, MediaType, OutgoingRequest, Ext, PageInfo,
 } from './contract.ts';
 
-export interface CoreBid { bid: Bid; type: MediaType; seat?: string; meta?: unknown; ttl?: number; netRevenue?: boolean; video?: { duration?: number; primaryCategory?: string } }
+export interface CoreBid { bid: Bid; type: MediaType; seat?: string; meta?: unknown; ttl?: number; netRevenue?: boolean; video?: { duration?: number; primaryCategory?: string }; renderer?: { url: string } /* v3 (ix) */ }
 
 /** What the harness controls that Core would get from Platforms in real life. */
 export interface CoreOptions {
@@ -15,6 +15,9 @@ export interface CoreOptions {
   storage?: DeviceStorageRead;
   page?: PageInfo;
   history?: Record<string, AdapterImp<unknown>['history']>;
+  /** v3 (ix): per-imp floors by media type/size, and Operator config for ctx.config. */
+  floors?: Record<string, AdapterImp<unknown>['floors']>;
+  config?: object;
 }
 export interface CoreOutcome {
   sent: OutgoingRequest[];
@@ -22,6 +25,7 @@ export interface CoreOutcome {
   errors: AdapterError[];
   currency: string;
   bids: CoreBid[];
+  storageWrites?: Record<string, string | null>; // v3 (ix)
 }
 export interface MockHttp { status: number; body?: unknown; headers?: Record<string, string> }
 
@@ -33,7 +37,7 @@ export function contextFor<P>(m: AdapterManifest<P>, env: Environment, o: CoreOp
   let n = 0;
   return {
     endpoint: o.endpointOverride ?? part.endpoint,
-    config: {},
+    config: (o.config ?? {}) as never, // v3 (ix)
     partConfig: (part.partConfig ?? {}) as never,
     prebidVersion: '11.0.0-unified',
     convertCurrency: (amount, from, to) => {
@@ -76,8 +80,8 @@ export function runBidder<Params, P>(
       const v = ctx.convertCurrency(imp.bidfloor, imp.bidfloorcur ?? 'USD', fc);
       if (v === undefined) { delete imp.bidfloor; delete imp.bidfloorcur; } else { imp.bidfloor = v; imp.bidfloorcur = fc; }
     }
-    const ai = { imp, params: params as Params, adUnitCode, history: env === 'browser' ? o.history?.[imp.id] : undefined };
-    const bad = code.checkParams?.(ai as AdapterImp<Params>);
+    const ai = { imp, params: params as Params, adUnitCode, history: env === 'browser' ? o.history?.[imp.id] : undefined, floors: o.floors?.[imp.id] /* v3 (ix) */ };
+    const bad = code.checkParams?.(ai as AdapterImp<Params>, ctx); // v3 (ix): ctx
     if (bad) { dropped.push({ impId: imp.id, reason: bad }); continue; }
     imps.push(ai as AdapterImp<Params>);
   }
@@ -97,8 +101,9 @@ export function runBidder<Params, P>(
     localStorage: env === 'browser' ? Object.fromEntries((decl.localStorage ?? []).map(k => [k, o.storage!.localStorage[k]])) : {},
   } : undefined;
   const page = env === 'browser' ? o.page : undefined;
+  const channel = (request.ext as { prebid?: { channel?: { name: string; version?: string } } } | undefined)?.prebid?.channel; // v3 (ix)
 
-  const built = code.buildRequests({ request: visible, imps, storage, page }, ctx);
+  const built = code.buildRequests({ request: visible, imps, storage, page, channel }, ctx);
   out.errors.push(...(built.errors ?? []));
   built.requests.forEach((sent, i) => {
     const origin = new URL(sent.url).origin;
@@ -120,11 +125,16 @@ export function runBidder<Params, P>(
       http: { status: http.status, header: n => http.headers?.[n.toLowerCase()] },
     }, ctx);
     out.errors.push(...(res.errors ?? []));
+    // v3 (ix): storage writes only to declared localStorage keys, Browser only
+    for (const [k, v] of Object.entries(res.storageWrites?.localStorage ?? {})) {
+      if (env === 'browser' && decl?.localStorage?.includes(k)) (out.storageWrites ??= {})[k] = v;
+      else out.errors.push({ kind: 'internal', message: `storage write to undeclared key ${k} refused` });
+    }
     out.currency = res.currency ?? 'USD';
     for (const b of res.bids) {
       const type = b.mediaType ?? mediaTypeOf(b.bid, visible.imp);
       out.bids.push({
-        bid: ortbBid(b.bid), seat: b.seat, meta: b.meta, type,
+        bid: ortbBid(b.bid), seat: b.seat, meta: b.meta, type, ...(b.renderer && env === 'browser' ? { renderer: b.renderer } : {}), // v3 (ix)
         // Core derives ext.prebid.video for video bids (was PBS-Go getBidVideo in many Adapters).
         video: b.video ?? (type === 'video' ? { duration: b.bid.dur ?? 0, primaryCategory: b.bid.cat?.[0] ?? '' } : undefined),
         ...(env === 'browser' ? { ...manifest.adapter.bidDefaults, ...(b.bid.exp !== undefined ? { ttl: b.bid.exp } : {}), ...(b.netRevenue !== undefined ? { netRevenue: b.netRevenue } : {}) } : {}),

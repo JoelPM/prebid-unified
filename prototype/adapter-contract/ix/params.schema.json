@@ -1,0 +1,68 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "IX Adapter params (PROTOTYPE: PBS-Go schema plus the Prebid.js params; siteId presence is checked in code, since Prebid.js waives it when exchangeId is configured)",
+  "type": "object",
+  "properties": {
+    "siteId": {
+      "type": [
+        "string",
+        "number"
+      ],
+      "description": "Site ID. PBS-Go: string only; Prebid.js: string or number."
+    },
+    "siteid": {
+      "type": "string",
+      "minLength": 1
+    },
+    "siteID": {
+      "type": "string",
+      "minLength": 1
+    },
+    "size": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "sid": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Slot ID (PBS name)."
+    },
+    "id": {
+      "type": [
+        "string",
+        "number"
+      ],
+      "description": "Slot ID (Prebid.js name)."
+    },
+    "bidFloor": {
+      "type": "number",
+      "description": "Prebid.js-only today."
+    },
+    "bidFloorCur": {
+      "type": "string",
+      "description": "Prebid.js-only today."
+    },
+    "externalId": {
+      "type": "string",
+      "description": "Prebid.js-only today, with config.exchangeId."
+    },
+    "tagId": {
+      "type": "string",
+      "description": "Prebid.js-only today, diagnostics."
+    },
+    "video": {
+      "type": "object",
+      "description": "Prebid.js-only today."
+    },
+    "banner": {
+      "type": "object"
+    },
+    "native": {
+      "type": "object"
+    }
+  }
+}

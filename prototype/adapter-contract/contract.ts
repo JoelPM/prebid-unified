@@ -76,6 +76,9 @@ export interface AdapterImp<Params> {
   readonly adUnitCode?: string;
   /** v2 (Kargo): Prebid.js's per-ad-unit counters. Browser only; absent elsewhere. */
   readonly history?: { readonly adUnitRequests: number; readonly bidderRequests: number; readonly bidderWins: number };
+  /** v3 (ix): Core's resolved floor per media type and size (Prebid.js getFloor({mediaType, size})),
+   *  in the Manifest's floorCurrency. imp.bidfloor alone can't say "300x250 floors at 1.20, 728x90 at 2.00". */
+  readonly floors?: readonly { readonly mediaType: MediaType; readonly w?: number; readonly h?: number; readonly floor: number; readonly currency: string }[];
 }
 
 /** v2 (Kargo): values of the Device Storage keys this part declares in its Manifest, read by Core
@@ -105,6 +108,9 @@ export interface BuildRequestsInput<Params> {
   readonly imps: readonly AdapterImp<Params>[];
   readonly storage?: DeviceStorageRead;
   readonly page?: PageInfo;
+  /** v3 (ix): the integration that called this Environment (PBS `ext.prebid.channel`), e.g.
+   *  { name: 'pbjs', version: '10.2.0' } on a Server reached by a Browser Handoff. */
+  readonly channel?: { readonly name: string; readonly version?: string };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -166,9 +172,15 @@ export interface AdapterBid {
   netRevenue?: boolean;
   /** v2 (Smaato `bid.ext.duration`): overrides Core's bid.dur / bid.cat[0] derivation. */
   video?: { duration?: number; primaryCategory?: string };
+  /** v3 (ix outstream): a renderer script for Browser Core's Rendering to load through Script
+   *  Loading; its origin must be declared like a fetch origin. Browser only. */
+  renderer?: { url: string };
 }
 
 export interface InterpretResponseResult {
+  /** v3 (ix feature toggles): Device Storage writes, only to keys this part declares; Core applies
+   *  them under the deviceAccess activity, after the auction. null deletes. */
+  storageWrites?: { localStorage?: Record<string, string | null> };
   bids: AdapterBid[];
   /** Defaults to 'USD'. Core converts to the auction currency. */
   currency?: string;
@@ -177,7 +189,7 @@ export interface InterpretResponseResult {
 
 export interface AdapterCode<Params, Config = {}, PartConfig = {}> {
   /** Cross-field checks the JSON Schema can't express. Return a reason to drop the imp. */
-  checkParams?(imp: AdapterImp<Params>): string | undefined;
+  checkParams?(imp: AdapterImp<Params>, ctx: AdapterContext<Config, PartConfig>): string | undefined; // v3 (ix): ctx, since IX's rule depends on config.exchangeId
   buildRequests(input: BuildRequestsInput<Params>, ctx: AdapterContext<Config, PartConfig>): BuildRequestsResult;
   interpretResponse(input: InterpretResponseInput, ctx: AdapterContext<Config, PartConfig>): InterpretResponseResult;
   /** v2 (Kargo onTimeout; 32% of Prebid.js Adapters have such handlers): react to a Public API
