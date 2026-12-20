@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "strict": true, "noEmit": true, "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext",
+    "lib": ["ES2023", "DOM"], "allowImportingTsExtensions": true, "skipLibCheck": true, "verbatimModuleSyntax": true
+  },
+  "files": ["api.ts", "page.native.ts", "facade.ts"]
+}
