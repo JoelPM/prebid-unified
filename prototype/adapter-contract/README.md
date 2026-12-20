@@ -12,14 +12,80 @@ node prototype/adapter-contract/run.ts --verbose  # also dumps dropped imps, err
 | [`contract.ts`](contract.ts) | Stub of the Public API types for the Adapter Kind and its Manifest section |
 | [`openx/manifest.ts`](openx/manifest.ts) | OpenX's Manifest (data only); parts for `browser` and `server` |
 | [`openx/adapter.ts`](openx/adapter.ts) | OpenX ported **once**, from Prebid.js `openxBidAdapter.js` and PBS-Go `adapters/openx` |
+| [`smaato/`](smaato) | Smaato ported once ([`adapter.ts`](smaato/adapter.ts)) |
+| [`kargo/`](kargo) | Kargo: [`server.ts`](kargo/server.ts) (OpenRTB passthrough) and [`browser.ts`](kargo/browser.ts) (Kraken), chosen per part in [`manifest.ts`](kargo/manifest.ts) |
 | [`core-sim.ts`](core-sim.ts) | Just enough Core to drive it: param extraction, schema, floors, status, media type, syncs |
-| [`fixtures/pbs-go-openx/`](fixtures/pbs-go-openx) | PBS-Go's own OpenX fixtures, copied unchanged |
+| [`fixtures/`](fixtures) | Each bidder's PBS-Go fixtures, copied unchanged (Smaato's and Kargo's prefixed with their folder) |
+
+## Round 2: Smaato and Kargo
+
+OpenX was the easy case: OpenRTB on both sides, with no storage, events or headers. Round 2 adds two adapters picked to break the contract:
+
+- **Smaato:** one request per imp per media type; bid type and TTL come from response headers; it needs a clock; it rewrites markup; malformed `user.ext`/`site.ext` reject the whole bidder.
+- **Kargo:** the Browser speaks Kargo's proprietary Kraken JSON, while the Server forwards OpenRTB to a different endpoint. The Browser side also reads its own cookie and localStorage, keeps page-level counters in module variables, sends an `onTimeout` beacon, and computes syncs from storage.
+
+```
+node prototype/adapter-contract/run.ts --only=smaato   # or openx, kargo
+```
+
+| Adapter | Server part vs its PBS-Go fixtures | Code | Was |
+|---|---|---|---|
+| OpenX | 9 pass, 1 KD (of 10) | 90 lines, one file for both parts | 206 (Prebid.js) + 315 (Go) |
+| Smaato | 20 pass, 9 pass\*, 12 KD, **0 fail** (of 41) | 127 lines, one file for both parts | 413 + ~660 |
+| Kargo | 4 pass, 1 KD (of 5) | 28 (server) + 145 (browser), **two files** | 92 + 530 |
+
+`pass*` means the fixture expects an error and the port produced one. Six of those nine use PBS-Go's exact text. The other three differ because Core now raises the error: the status-code error, the schema errors, and the unsupported media type. So the parity harness should compare an error's kind and imp, not its text.
+
+The 12 Smaato Known Differences:
+- **9 ad-pod fixtures** depend on PBS's `/openrtb2/video` entry point, which [ADR 0004](../../docs/adr/0004-migration-shims-are-frozen-translators.md) drops. Pods would key on OpenRTB 2.6 `podid` instead.
+- **Floor with no conversion rate:** Core drops the floor instead of failing the bidder.
+- **No imps:** Core never calls an Adapter with no imps.
+- **An expired bid keeps `exp: 0`.** PBS-Go's `omitempty` drops that field, so the expired bid gets the default 300 s TTL. That's a PBS-Go bug.
+
+The Kargo Known Difference is a fixture whose imp has no media type. PBS's own request validation rejects that before any Adapter runs.
+
+### What round 2 changed in the contract (all marked `v2` in `contract.ts`)
+
+| Need | Who forced it | Contract answer |
+|---|---|---|
+| Clock, random IDs | Smaato TTL header, Kargo `ts`/sync seed | `ctx.now()`, `ctx.uuid()`: fixed in fixtures |
+| Ad unit code | Kargo `code`, OpenX `divid` | `AdapterImp.adUnitCode`; Core takes it from `imp.ext.prebid.adunitcode` before stripping `ext.prebid` |
+| Own cookies / localStorage | Kargo `krg_crb`, page-view keys | Declared per part in the Manifest (`deviceStorage`); Core reads only those keys under `deviceAccess` and passes the values in `BuildRequestsInput.storage`. Server/Edge get cookies from the incoming request, never localStorage. An undeclared cookie in the demo doesn't leak |
+| Module state across auctions | Kargo session UUID, request counter per page path | Not given. Core supplies `page.viewId` and `page.bidderRequestCount` (Browser only) and per-imp `history` counters instead. Kargo's own code has a TODO to use Prebid's page view ID |
+| Event handlers | Kargo `onTimeout` (32% of Prebid.js Adapters have one) | `onEvent(event) → OutgoingRequest[]`: pure, beacons go through the scheduler as Deferred Work |
+| Per-bid `netRevenue`, TTL | Smaato `bid.ext.net`, `X-Smt-Expires` | `AdapterBid.netRevenue`; TTL is OpenRTB `bid.exp` |
+| Video duration from a custom field | Smaato `bid.ext.duration` | `AdapterBid.video`, else Core derives it from `bid.dur`/`bid.cat[0]` |
+| Different code / wire format per part | Kargo | Manifest `parts.<env>.code` and `parts.<env>.responseFormat` |
+| Output bids | Smaato's `bidderName` (non-OpenRTB) must not leak, but feeds `meta` | The Adapter reads the raw body; Core keeps only OpenRTB `Bid` members on output |
+
+### What round 2 says about the open decisions
+
+1. **The Adapter doesn't know its Environment: holds, refined.** Smaato is one code with only `partConfig.client` differing, like OpenX's `bc`. Kargo can't be one code: its two integrations share nothing but the bidder. The contract copes without an Environment check, because the **Manifest picks the code per part**, and neither file branches. So the rule becomes "code never sees the Environment; a Vendor ships one code per part if it must."
+2. **Data-only user syncs: 1 of 3 Browser integrations fits.**
+   - **Smaato** fits, apart from Prebid.js's `maxUrls` from `userSync.syncsPerBidder`. Core could append that itself.
+   - **OpenX** doesn't: its sync depends on the publisher's `delDomain`.
+   - **Kargo** doesn't either. It needs a client ID from its own storage, a random seed and a `us_privacy` opt-out rule.
+
+   The prototype now has an optional Browser-only `userSyncs({ storage, consent }, ctx)` hook, while Server/Edge `/cookie_sync` stays data only, since no auction is behind it. Either way, Kargo is the case to decide on.
+3. **No PAAPI:** unchanged.
+4. **Only 200s reach the Adapter:** held for all three; no port needed `handlesStatus`.
+5. **Params beside the imp:** held. One new cost: a **passthrough Adapter has to put params back** (Kargo's server reads `imp.ext.bidder`).
+
+### Other things round 2 surfaced
+
+- **A proprietary Browser format ends up rebuilding Prebid.js's ad unit shape** from OpenRTB: Kraken wants `banner.sizes`, `video.playerSize` and native `ortb`. That's the cost of "Adapters only see OpenRTB". It's cheap here, but every proprietary bidder pays it.
+- **Kargo loses `refererInfo`** (it has `site.page`/`ref`) and **its own session UUID** (replaced by Core's page view ID). Both are Known Differences unless Kargo objects.
+- **Per-bid currency:** Kraken can price each bid in its own currency, but the contract has one currency per response. Kargo takes the first bid's. Real use is probably nil, but it's a Known Difference.
+- **Smaato's Prebid.js `params.endpoint`** is a host chosen by params, which ADR 0005 forbids, so it moves to Operator config. **`params.app` (geo, ifa)** is a Browser hack for apps and becomes a Known Difference.
+- **Header vs `mtype`:** PBS-Go Smaato reads the bid type from a header, and Prebid.js reads `mtype`. One port does header first, then `mtype`. Each Host would have accepted bids the other rejects.
+- **Banner click-tracker markup** differs between Hosts (Go `url.QueryEscape` vs JS `encodeURIComponent`). The port uses Go's, so this is a Known Difference vs Prebid.js.
+- **Kargo's PBS-Go fixtures carry no params** (`imp.ext.adSlotID`, not `imp.ext.bidder`), which real PBS never sends. The harness adapts them, and the parity harness will meet this again in other bidders' corpora.
 
 ## The contract in one paragraph
 
 An Adapter is **two pure functions over OpenRTB plus a Manifest section**. `buildRequests(input, ctx)` gets the redacted BidRequest with only this bidder's imps, and each imp's params already extracted, schema-validated and typed. It returns request descriptors: any number, each with `impIds`. `interpretResponse(input, ctx)` gets one 200 response, parsed and normalized, and returns bids with optional `mediaType`, `meta` and `seat`, plus a currency. An optional `checkParams` covers cross-field rules the schema can't express. The Adapter never fetches, never sees a Capability, never mutates its input (input is frozen), and **never sees which Environment it runs in**.
 
-## Result
+## Round 1 result (OpenX)
 
 - **Server part vs PBS-Go's fixtures: 9/10 JSON-equal (request URI, body and imp IDs, then bids, type and currency), 1 Known Difference** (`fledge.json`: no PAAPI output).
 - **The same code as a Browser part** on Prebid.js-shaped ad units produces the Prebid.js-style request: `/openrtbb/prebidjs`, `bc: hb_pb_ortb_2.0`, `ext.pv`, the floor converted to USD by Core, customParams, and `params.video` merged into `imp.video`.
@@ -65,7 +131,8 @@ These are vs Prebid.js, unless marked PBS-Go.
 
 ## Not covered
 
-- A non-OpenRTB bidder (TripleLift, IX, GumGum: proprietary JSON). The contract allows it (`responseFormat: 'json'`, any body), but it isn't ported here.
-- `onBidWon` / `onTimeout` / `onSetTargeting` (32% of Prebid.js Adapters). These would be Public API events an Adapter subscribes to, firing through the scheduler. Not modelled.
+- Adapters that **write** Device Storage, or need a Capability beyond fetch (none of the three do).
+- `onBidWon` with `burl`/`nurl` firing, which Core may own outright. Only `timeout` is exercised.
+- A Prebid.js parity oracle: the Browser parts are checked by reading their output, not against Prebid.js test expectations (those are code, not fixtures).
 - Fetch count per auction / fan-out (separate ticket), and Adapter-scoped storage.
 - Type-checking: no `tsc` was available offline. Node strips the types and runs the files, but the types haven't been checked.

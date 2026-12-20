@@ -2,10 +2,20 @@
 // everything here is what the contract says Core does, so the Adapter doesn't have to.
 import type {
   AdapterCode, AdapterContext, AdapterError, AdapterImp, AdapterManifest, Bid, BidRequest,
-  Environment, Imp, MediaType, OutgoingRequest, Ext,
+  DeviceStorageRead, Environment, Imp, MediaType, OutgoingRequest, Ext, PageInfo,
 } from './contract.ts';
 
-export interface CoreBid { bid: Bid; type: MediaType; seat?: string; meta?: unknown; ttl?: number; netRevenue?: boolean }
+export interface CoreBid { bid: Bid; type: MediaType; seat?: string; meta?: unknown; ttl?: number; netRevenue?: boolean; video?: { duration?: number; primaryCategory?: string } }
+
+/** What the harness controls that Core would get from Platforms in real life. */
+export interface CoreOptions {
+  endpointOverride?: string;
+  now?: number;
+  rates?: Record<string, Record<string, number>>; // from -> to -> rate
+  storage?: DeviceStorageRead;
+  page?: PageInfo;
+  history?: Record<string, AdapterImp<unknown>['history']>;
+}
 export interface CoreOutcome {
   sent: OutgoingRequest[];
   dropped: { impId: string; reason: string }[];
@@ -17,37 +27,44 @@ export interface MockHttp { status: number; body?: unknown; headers?: Record<str
 
 const RATES: Record<string, number> = { USD: 1, EUR: 1.1, GBP: 1.25 }; // 1 unit = n USD
 
-export function contextFor<P>(m: AdapterManifest<P>, env: Environment, endpointOverride?: string): AdapterContext<{}, P> {
+export function contextFor<P>(m: AdapterManifest<P>, env: Environment, o: CoreOptions = {}): AdapterContext<{}, P> {
   const part = m.parts[env];
   if (!part) throw new Error(`${m.code} has no ${env} part: the pre-deploy check would refuse this Deployment`);
+  let n = 0;
   return {
-    endpoint: endpointOverride ?? part.endpoint,
+    endpoint: o.endpointOverride ?? part.endpoint,
     config: {},
     partConfig: (part.partConfig ?? {}) as never,
     prebidVersion: '11.0.0-unified',
-    convertCurrency: (amount, from, to) =>
-      RATES[from] && RATES[to] ? +(amount * RATES[from] / RATES[to]).toFixed(4) : undefined,
+    convertCurrency: (amount, from, to) => {
+      if (from === to) return amount;
+      if (o.rates) { const r = o.rates[from]?.[to] ?? (o.rates[to]?.[from] ? 1 / o.rates[to][from] : undefined); return r === undefined ? undefined : amount * r; }
+      return RATES[from] && RATES[to] ? +(amount * RATES[from] / RATES[to]).toFixed(4) : undefined;
+    },
+    now: () => o.now ?? Date.now(),
+    uuid: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
   };
 }
 
 /** Run one bidder through one auction, as Core would between bidder_request and processed_bidder_response. */
 export function runBidder<Params, P>(
   manifest: AdapterManifest<P>, code: AdapterCode<Params, {}, P>, env: Environment,
-  request: BidRequest, respond: (r: OutgoingRequest, i: number) => MockHttp, endpointOverride?: string,
+  request: BidRequest, respond: (r: OutgoingRequest, i: number) => MockHttp, o: CoreOptions = {},
 ): CoreOutcome {
-  const ctx = contextFor(manifest, env, endpointOverride);
+  const ctx = contextFor(manifest, env, o);
   const dropped: CoreOutcome['dropped'] = [];
   const imps: AdapterImp<Params>[] = [];
 
-  for (const raw of request.imp) {
+  for (const raw of request.imp ?? []) {
     const imp = structuredClone(raw);
     // 1. Media types the Manifest doesn't declare: Core skips the imp (PBS-Go did this in the Adapter).
     if (!manifest.adapter.mediaTypes.some(t => (imp as Record<string, unknown>)[t])) {
       dropped.push({ impId: imp.id, reason: 'no supported media type' }); continue;
     }
     // 2. Pull params out of ext and strip Prebid's ext.
-    const ext = (imp.ext ?? {}) as Ext & { bidder?: Params; prebid?: { bidder?: Record<string, Params> } };
+    const ext = (imp.ext ?? {}) as Ext & { bidder?: Params; prebid?: { bidder?: Record<string, Params>; adunitcode?: string } };
     const params = ext.prebid?.bidder?.[manifest.code] ?? ext.bidder;
+    const adUnitCode = ext.prebid?.adunitcode;
     delete ext.bidder; delete ext.prebid;
     if (Object.keys(ext).length) imp.ext = ext; else delete imp.ext;
     // 3. JSON Schema (build-time compiled in the real thing).
@@ -59,7 +76,7 @@ export function runBidder<Params, P>(
       const v = ctx.convertCurrency(imp.bidfloor, imp.bidfloorcur ?? 'USD', fc);
       if (v === undefined) { delete imp.bidfloor; delete imp.bidfloorcur; } else { imp.bidfloor = v; imp.bidfloorcur = fc; }
     }
-    const ai = { imp, params: params as Params };
+    const ai = { imp, params: params as Params, adUnitCode, history: env === 'browser' ? o.history?.[imp.id] : undefined };
     const bad = code.checkParams?.(ai as AdapterImp<Params>);
     if (bad) { dropped.push({ impId: imp.id, reason: bad }); continue; }
     imps.push(ai as AdapterImp<Params>);
@@ -70,14 +87,23 @@ export function runBidder<Params, P>(
 
   const { ext: _e, ...rest } = request;
   const reqExt = { ...(request.ext ?? {}) }; delete reqExt.prebid;
-  const visible: BidRequest = { ...rest, imp: imps.map(i => i.imp as Imp), ...(Object.keys(reqExt).length ? { ext: reqExt } : {}) };
+  const visible: BidRequest = { ...structuredClone(rest), imp: imps.map(i => i.imp as Imp), ...(request.ext ? { ext: reqExt } : {}) };
   deepFreeze(visible); imps.forEach(deepFreeze); // the Adapter may not mutate its input
 
-  const built = code.buildRequests({ request: visible, imps }, ctx);
+  // Storage: only declared keys, only where the Environment has them (Server/Edge: no localStorage).
+  const decl = manifest.parts[env]?.deviceStorage;
+  const storage = decl && o.storage ? {
+    cookies: Object.fromEntries((decl.cookies ?? []).map(k => [k, o.storage!.cookies[k]])),
+    localStorage: env === 'browser' ? Object.fromEntries((decl.localStorage ?? []).map(k => [k, o.storage!.localStorage[k]])) : {},
+  } : undefined;
+  const page = env === 'browser' ? o.page : undefined;
+
+  const built = code.buildRequests({ request: visible, imps, storage, page }, ctx);
   out.errors.push(...(built.errors ?? []));
   built.requests.forEach((sent, i) => {
     const origin = new URL(sent.url).origin;
-    if (!manifestOrigins(manifest, env).includes(origin)) {
+    const allowed = [...manifestOrigins(manifest, env), ...(o.endpointOverride ? [new URL(o.endpointOverride).origin] : [])];
+    if (!allowed.includes(origin)) {
       out.errors.push({ kind: 'internal', message: `fetch to undeclared origin ${origin} refused` }); return;
     }
     out.sent.push(sent);
@@ -87,7 +113,7 @@ export function runBidder<Params, P>(
       if (http.status === 204) return;
       if (http.status !== 200) { out.errors.push({ kind: 'bad-response', message: `status ${http.status}` }); return; }
     }
-    const body = manifest.adapter.responseFormat === 'openrtb' ? normalizeOrtb(http.body) : http.body;
+    const body = (manifest.parts[env]?.responseFormat ?? manifest.adapter.responseFormat) === 'openrtb' ? normalizeOrtb(http.body) : http.body;
     if (body === undefined) return;
     const res = code.interpretResponse({
       sent, request: visible, body,
@@ -96,15 +122,22 @@ export function runBidder<Params, P>(
     out.errors.push(...(res.errors ?? []));
     out.currency = res.currency ?? 'USD';
     for (const b of res.bids) {
+      const type = b.mediaType ?? mediaTypeOf(b.bid, visible.imp);
       out.bids.push({
-        bid: b.bid, seat: b.seat, meta: b.meta,
-        type: b.mediaType ?? mediaTypeOf(b.bid, visible.imp),
-        ...(env === 'browser' ? manifest.adapter.bidDefaults : {}),
+        bid: ortbBid(b.bid), seat: b.seat, meta: b.meta, type,
+        // Core derives ext.prebid.video for video bids (was PBS-Go getBidVideo in many Adapters).
+        video: b.video ?? (type === 'video' ? { duration: b.bid.dur ?? 0, primaryCategory: b.bid.cat?.[0] ?? '' } : undefined),
+        ...(env === 'browser' ? { ...manifest.adapter.bidDefaults, ...(b.bid.exp !== undefined ? { ttl: b.bid.exp } : {}), ...(b.netRevenue !== undefined ? { netRevenue: b.netRevenue } : {}) } : {}),
       });
     }
   });
   return out;
 }
+
+/** Core keeps only OpenRTB 2.6 Bid members (plus ext) on the way out, as PBS-Go's model does.
+ *  The Adapter still reads the raw response (Smaato's `bidderName` feeds meta). */
+const BID_FIELDS = new Set('id impid price nurl burl lurl adm adid adomain bundle iurl cid crid tactic cattax cat attr apis api protocol qagmediarating language langb dealid w h wratio hratio exp dur mtype slotinpod ext'.split(' '));
+function ortbBid(b: Bid): Bid { return Object.fromEntries(Object.entries(b).filter(([k]) => BID_FIELDS.has(k))) as Bid; }
 
 /** Core-owned fallback (was in PBS-Go's OpenX and many other Adapters): mtype, then the imp. */
 function mediaTypeOf(bid: Bid, imps: readonly Imp[]): MediaType {

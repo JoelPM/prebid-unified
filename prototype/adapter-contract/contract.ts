@@ -55,6 +55,10 @@ export interface AdapterContext<Config, PartConfig> {
   readonly prebidVersion: string;
   /** Core's currency service. undefined = no rate. */
   convertCurrency(amount: number, from: string, to: string): number | undefined;
+  /** v2 (Smaato TTL header, Kargo `ts`): Core's clock, epoch ms. Fixed in fixtures. */
+  now(): number;
+  /** v2 (Kargo sync seed): a random UUID from Core, deterministic in fixtures. */
+  uuid(): string;
 }
 
 /**
@@ -67,6 +71,27 @@ export interface AdapterContext<Config, PartConfig> {
 export interface AdapterImp<Params> {
   readonly imp: DeepReadonly<Imp>;
   readonly params: DeepReadonly<Params>;
+  /** v2 (OpenX `divid`, Kargo `code`): the ad unit code / PBS `imp.ext.prebid.adunitcode`, which
+   *  Core strips with the rest of `ext.prebid`. */
+  readonly adUnitCode?: string;
+  /** v2 (Kargo): Prebid.js's per-ad-unit counters. Browser only; absent elsewhere. */
+  readonly history?: { readonly adUnitRequests: number; readonly bidderRequests: number; readonly bidderWins: number };
+}
+
+/** v2 (Kargo): values of the Device Storage keys this part declares in its Manifest, read by Core
+ *  under the deviceAccess activity. Browser: cookies + localStorage. Server/Edge: cookies from the
+ *  incoming request only (first-party only if the Environment is on the publisher's domain). An
+ *  Adapter never touches storage itself, and never writes in this version. */
+export interface DeviceStorageRead {
+  readonly cookies: Readonly<Record<string, string | undefined>>;
+  readonly localStorage: Readonly<Record<string, string | undefined>>;
+}
+
+/** v2 (Kargo `sid`, `requestCount`): page-scoped facts Core keeps. Browser only. */
+export interface PageInfo {
+  readonly viewId: string;
+  /** How many times this bidder was called on this page before this auction. */
+  readonly bidderRequestCount: number;
 }
 
 export interface BuildRequestsInput<Params> {
@@ -78,6 +103,8 @@ export interface BuildRequestsInput<Params> {
    */
   readonly request: DeepReadonly<BidRequest>;
   readonly imps: readonly AdapterImp<Params>[];
+  readonly storage?: DeviceStorageRead;
+  readonly page?: PageInfo;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -135,6 +162,10 @@ export interface AdapterBid {
   /** Goes to bid.ext.prebid.meta. */
   meta?: BidMeta;
   seat?: string;
+  /** v2 (Smaato `bid.ext.net`): overrides Manifest bidDefaults.netRevenue. TTL is OpenRTB `bid.exp`. */
+  netRevenue?: boolean;
+  /** v2 (Smaato `bid.ext.duration`): overrides Core's bid.dur / bid.cat[0] derivation. */
+  video?: { duration?: number; primaryCategory?: string };
 }
 
 export interface InterpretResponseResult {
@@ -149,7 +180,20 @@ export interface AdapterCode<Params, Config = {}, PartConfig = {}> {
   checkParams?(imp: AdapterImp<Params>): string | undefined;
   buildRequests(input: BuildRequestsInput<Params>, ctx: AdapterContext<Config, PartConfig>): BuildRequestsResult;
   interpretResponse(input: InterpretResponseInput, ctx: AdapterContext<Config, PartConfig>): InterpretResponseResult;
+  /** v2 (Kargo onTimeout; 32% of Prebid.js Adapters have such handlers): react to a Public API
+   *  event with fire-and-forget beacons that Core sends as Deferred Work through the scheduler. */
+  onEvent?(event: AdapterEvent, ctx: AdapterContext<Config, PartConfig>): OutgoingRequest[];
+  /** v2 ALTERNATIVE to data-only syncs (Kargo): Browser-part code computing sync URLs from its own
+   *  storage. Server/Edge still answer /cookie_sync from the Manifest templates. */
+  userSyncs?(input: { storage?: DeviceStorageRead; consent: SyncConsent }, ctx: AdapterContext<Config, PartConfig>): { type: 'iframe' | 'image'; url: string }[];
 }
+
+export type AdapterEvent =
+  | { type: 'timeout'; auctionId: string; impIds: string[]; timeoutMs: number }
+  | { type: 'bidWon'; auctionId: string; bid: DeepReadonly<Bid> }
+  | { type: 'bidderError'; auctionId: string; status: number };
+
+export interface SyncConsent { gdprApplies?: boolean; tcf?: string; usp?: string; gpp?: string; gppSid?: number[] }
 
 // ---------------------------------------------------------------------------------------------
 // The Adapter's section of the Manifest (ADR 0005), data only
@@ -182,7 +226,14 @@ export interface AdapterManifestSection {
 }
 
 export interface ManifestPart<PartConfig> {
-  capabilities: ('fetch')[];
+  /** v2 (Kargo): this part's code, when parts don't share one. The code still never sees the
+   *  Environment; choosing code per part is a Manifest decision. */
+  code?: string;
+  capabilities: ('fetch' | 'deviceStorage')[];
+  /** v2 (Kargo): the keys Core reads for it; also feeds the IAB Device Storage disclosure. */
+  deviceStorage?: { cookies?: string[]; localStorage?: string[] };
+  /** v2 (Kargo): overrides adapter.responseFormat when parts speak different wire formats. */
+  responseFormat?: 'openrtb' | 'json' | 'text';
   /** Fixed, config-templated or a subdomain wildcard under a Vendor-named domain. */
   fetchOrigins: string[];
   endpoint: string;
