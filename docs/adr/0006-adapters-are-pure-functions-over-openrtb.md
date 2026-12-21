@@ -23,7 +23,7 @@ The decision rests on a throwaway prototype ([`prototype/adapter-contract`](http
   - Derive video duration and category.
   - Drop non-OpenRTB members from output bids.
   - Drop bids on imps the bidder wasn't sent.
-  - In Browser, convert ad units to OpenRTB before any Adapter runs.
+  - In Browser, convert ad units to OpenRTB before any Adapter runs. (Superseded in part by [ADR 0008](0008-a-page-is-an-in-process-external-client.md): native pages send imps, so only the `pbjs` facade converts.)
 - **Errors are values,** `{ kind, message, impId? }`, each recorded as an outcome. Parity compares an error's kind and imp, not its text.
 - **Core facts come back explicitly.** Core supplies a clock, random IDs and Operator config, scoped to the keys the Part declares, so secrets never reach a Browser Part. The facts that stripping `ext.prebid` hides (ad unit code, calling channel, multibid limit, bidder code or alias, allowed alternate bidder codes, request-level params, Browser page and history counters) come back as Core-supplied input. Their final shape belongs with Core's non-OpenRTB data.
 - **Params have three scopes:**

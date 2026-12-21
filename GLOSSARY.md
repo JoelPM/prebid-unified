@@ -120,6 +120,14 @@ _Avoid_: player adapter, video module
 The Kind of module that turns winning bids into an ad server's request, e.g. ad-server key-values or a video ad tag URL.
 _Avoid_: ad server adapter, ad-server video
 
+**Ad Unit**:
+A place on a page that an auction fills, expressed as an OpenRTB imp: `imp.id` is the ad unit code and its bidders and params sit in `imp.ext.prebid.bidder`. Prebid.js's `mediaTypes`/`bids[]` shape exists only in the `pbjs` Migration Shim.
+_Avoid_: slot (that's the ad server's), placement, tag
+
+**Page Config**:
+The few settings page code may change at runtime: request defaults (first-party data) and the keys its Deployment declares page-overridable. Everything else Prebid.js puts behind `setConfig` is Deployment config.
+_Avoid_: setConfig, runtime config
+
 **Known Difference**:
 A written, intended departure of Prebid Unified's behavior from a Host's, pinned in the parity harness.
 _Avoid_: deviation, incompatibility, bug (a Known Difference is deliberate)
