@@ -128,6 +128,10 @@ _Avoid_: slot (that's the ad server's), placement, tag
 Config a caller sets at runtime for its own auctions: page code in Browser, or an External Client's request. It applies over the Deployment's and the account's config, and only to keys nobody has locked.
 _Avoid_: page config, runtime config, setConfig
 
+**Auction Context**:
+Everything Core knows about one auction that isn't OpenRTB: what it was asked to do, its config, bidder params, aliases, timings, outcomes and module state, and Prebid's facts about each bid. Each Kind sees only its own read-only view of it.
+_Avoid_: request context, ext.prebid (that's its wire form), metadata
+
 **Known Difference**:
 A written, intended departure of Prebid Unified's behavior from a Host's, pinned in the parity harness.
 _Avoid_: deviation, incompatibility, bug (a Known Difference is deliberate)
