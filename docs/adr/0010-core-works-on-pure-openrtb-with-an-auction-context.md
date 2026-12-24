@@ -29,6 +29,6 @@ One codec writes `ext.prebid` back out at exitpoint and for Handoffs. See [Which
   - deal tier and expiry.
 
   The Browser's `PrebidBid` is a view of the same data.
-- **One codec** translates between the Auction Context and `ext.prebid`. Entrypoint, exitpoint and Handoffs in both directions use it, and the PBS `/openrtb2/auction` Migration Shim feeds it. Module state and timestamps never cross a Handoff; per-bidder durations do ([ADR 0011](0011-ext-prebid-separates-facts-config-and-handoff.md), which also holds the field mapping).
+- **One codec** translates between the Auction Context and `ext.prebid`. Entrypoint, exitpoint and Handoffs in both directions use it, and the PBS `/openrtb2/auction` Migration Shim feeds it. Module state and timestamps never cross a Handoff; per-bidder durations do ([ADR 0012](0012-ext-prebid-separates-facts-config-and-handoff.md), which also holds the field mapping).
 - **Immutability:** payloads are immutable by type (`DeepReadonly`), and applying a Change Set copies only the parts it touches. Dev and test builds deep-freeze payloads; production builds don't, because of CPU cost at the Edge.
 - **Versions:** Core uses 2.6 throughout, and entrypoint upgrades 2.5 locations. The Adapter's Manifest section declares the OpenRTB version its bidder speaks (default 2.6; ports copy PBS's `openrtb.version`, which defaults to 2.5). Core downgrades the request for that bidder before `buildRequests` runs.
