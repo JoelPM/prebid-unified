@@ -40,6 +40,10 @@ _Avoid_: spec (Prebid.js's name for an Adapter's code object), bidder-info, desc
 The piece of a module's Manifest for one or more Environments: the code it runs there, its Capabilities, fetch origins and Device Storage keys, and any Kind-specific settings that differ by Environment. A module can be assigned only to Environments it has a Part for. Code never learns which Environment it runs in; when behavior must differ, Parts name different code.
 _Avoid_: profile, extension, variant, target
 
+**Request Rule**:
+What a module's Part declares about how many fetches it makes in one auction. For an Adapter it is a shape (one per auction, one per imp, one per imp per media type, chunks of imps, or unbounded); for other Kinds, a fixed maximum. Callers use it to plan which work fits where.
+_Avoid_: fetch count, request limit, fan-out (that's the auction's, not one module's)
+
 **Public API**:
 The documented, versioned contracts Vendor Modules build against, including any hook registration; only Public API types cross it. Core may use it too, and also has internal contracts that are not Public API.
 _Avoid_: SPI, extension point, hook (for the whole contract)
@@ -55,6 +59,10 @@ _Avoid_: runtime (vague), Environment (that's the kind of place, not the product
 **Platform Binding**:
 The Core code that implements the Capabilities on one Platform. Core calls Platform APIs only through a Platform Binding.
 _Avoid_: platform adapter (collides with Adapter), shim, driver
+
+**Fetch Limit Profile**:
+A Platform's declared limits on outbound fetches: how many may be open at once and how many one execution may make. Core plans and orders fetches against it; Vendor Modules never see it.
+_Avoid_: quota, rate limit, budget (that's what's left of it in one auction)
 
 **Capability**:
 A service Core needs from a Platform, behind an interface Core owns: outbound fetch, key/value storage, Device Storage, clock, Deferred Work, logging and metrics, and in Browser only Rendering, Script Loading and Consent Collection. Geo is optional.
