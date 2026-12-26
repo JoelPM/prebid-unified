@@ -16,7 +16,7 @@ The decision rests on a throwaway prototype ([`prototype/adapter-contract`](http
   - Skip imps whose media types the Part doesn't declare.
   - Pull params out of `imp.ext` and strip `ext.prebid`/`ext.bidder`.
   - Validate params against the JSON Schema; an optional `checkParams` hook handles cross-field rules.
-  - Convert floors to the Manifest's `floorCurrency`.
+  - Convert floors to the Manifest's `floorCurrency`, and strip per-size and per-format floors unless it declares `granularFloors` ([ADR 0015](0015-floors-are-resolved-once-and-enforced-by-format.md)).
   - Handle 204 and non-200 statuses (`handlesStatus` opts out).
   - Parse and normalize responses.
   - Derive the media type from `mtype` and then from the imp.
@@ -38,4 +38,4 @@ The decision rests on a throwaway prototype ([`prototype/adapter-contract`](http
   - **Server and Edge:** answer `/cookie_sync` from Manifest templates only (consent macros, `{{redirect}}`, `{{config.*}}`).
   - **Browser:** a Part may add a `userSyncs` hook that is pure and gets params, its declared storage and consent.
 - **No PAAPI output** in this version. Adding it later is additive.
-- **Left to other decisions:** floors per size or per format (OpenRTB's single `imp.bidfloor` can't carry them), whether renderers belong to Adapters or to Video Provider / Rendering, the list of Public API events, and fetch counts per auction.
+- **Left to other decisions:** floors per size or per format (settled in [ADR 0015](0015-floors-are-resolved-once-and-enforced-by-format.md)), whether renderers belong to Adapters or to Video Provider / Rendering, the list of Public API events, and fetch counts per auction.

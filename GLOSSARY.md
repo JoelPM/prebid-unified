@@ -136,6 +136,10 @@ _Avoid_: slot (that's the ad server's), placement, tag
 Config a caller sets at runtime for its own auctions: page code in Browser, or an External Client's request. It applies over the Deployment's and the account's config, and only to keys nobody has locked.
 _Avoid_: page config, runtime config, setConfig
 
+**Floor**:
+The lowest price a bid may have for its imp, media type and size. The **enforced** Floor is what the publisher will accept after bid adjustments; the **signalled** Floor is what a bidder is told, raised or lowered to allow for that bidder's adjustment. Unqualified, it means the enforced one.
+_Avoid_: reserve price, minimum bid, bidfloor (that's the OpenRTB field)
+
 **Account**:
 A publisher, or part of one, that an Operator's Server or Edge serves under its own config. The `default` Account holds the config every other Account starts from.
 _Avoid_: publisher (as a config term), tenant, customer
