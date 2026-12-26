@@ -10,6 +10,7 @@ ext.prebid: {
   bidderpatch: [{ bidders, patch }],
   config: { … },
   channel, bidderparams, pageview: { id, counters }, storedrequest, passthrough, debug, trace,
+  floors,
   data: { eidpermissions }
 }
 
@@ -45,4 +46,4 @@ ext.prebid: {
 - **Enrichment** has one entry per module, derived from its Change Set, with only what it added. The caller can gate Device Storage writes per module. Removals and overwrites aren't reported, and anything the receiver's activity controls forbid sharing is left out.
 - **The receiver finishes the bids it returns:** currency, adjustments and floors, never repeated by the caller. In a Handoff it picks no winners and computes no targeting. `bid.ext.prebid.bidder` is the Work List code, since `seat` may be an alternate bidder code.
 - **Chained Handoffs give one flat result.** A middle hop merges the results below it with its own, after removing what it took back.
-- **Shim mapping.** Into `config`: `targeting`, `adservertargeting`, `floors`, `currency`, `bidadjustments`, `bidadjustmentfactors`, `aliases`, `aliasgvlids`, `multibid`, `alternatebiddercodes`, `biddercontrols`, `cache`, `events`, `analytics`, `macros`, `supportdeals`, `nosale`. Into patches: `bidderconfig`, `schains`. PBS fields not named in this ADR are settled with the shim's Known Differences.
+- **Shim mapping.** Into `config`: `targeting`, `adservertargeting`, `currency`, `bidadjustments`, `bidadjustmentfactors`, `aliases`, `aliasgvlids`, `multibid`, `alternatebiddercodes`, `biddercontrols`, `cache`, `events`, `analytics`, `macros`, `supportdeals`, `nosale`. Into patches: `bidderconfig`, `schains`. `floors` splits: rules stay in `ext.prebid.floors` as auction input, and settings go into `config.floors` ([ADR 0013](0013-operator-config-is-one-key-tree-in-layers.md)). PBS fields not named in this ADR are settled with the shim's Known Differences.

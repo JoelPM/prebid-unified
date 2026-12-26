@@ -10,7 +10,7 @@ Only what changes a bundle's contents or the pre-deploy check is fixed at build:
 
 ## Consequences
 
-- **Layers:** Deployment config, then account config (Server and Edge), then the Config Override. The Manifest marks keys that can only be set at build, which are locked everywhere. Each layer can lock further keys. A lock narrows the key's JSON Schema (e.g. timeout ≤ 1500 ms), and a full lock narrows it to one constant.
+- **Layers:** Deployment config, then account config (Server and Edge), then the Config Override. The Manifest names the last layer that may set each key (`settableBy`, [ADR 0013](0013-operator-config-is-one-key-tree-in-layers.md)). Each layer can lock further keys. A lock narrows the key's JSON Schema (e.g. timeout ≤ 1500 ms), and a full lock narrows it to one constant.
 - **Native Browser API:** `pb.configure(patch)` deep-merges a patch and replaces arrays. `pb.config()` returns the effective config, read-only. `auction(req, { config })` overrides config for one auction. The build types the patch from the bundle's config schemas. Each auction takes a snapshot of its config at entrypoint.
 - **Invalid or locked keys** are dropped and the earlier value stays. `configure()` never throws: it returns the dropped keys with reasons, logs them and emits a `configRejected` event, the 15th in the catalogue.
 - **Runtime choices include** which of a module's assigned Environments runs it (today's `s2sConfig.bidders`) and aliases with their GVL IDs (PBS's `ext.prebid.aliases` / `aliasgvlids`).

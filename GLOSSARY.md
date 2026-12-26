@@ -136,6 +136,14 @@ _Avoid_: slot (that's the ad server's), placement, tag
 Config a caller sets at runtime for its own auctions: page code in Browser, or an External Client's request. It applies over the Deployment's and the account's config, and only to keys nobody has locked.
 _Avoid_: page config, runtime config, setConfig
 
+**Account**:
+A publisher, or part of one, that an Operator's Server or Edge serves under its own config. The `default` Account holds the config every other Account starts from.
+_Avoid_: publisher (as a config term), tenant, customer
+
+**Lock**:
+A limit that one layer of config puts on a key, which every later layer must respect. A Lock can narrow the allowed values or fix a single one, and later layers can only tighten it.
+_Avoid_: permission, read-only flag, allowlist
+
 **Auction Context**:
 Everything Core knows about one auction that isn't OpenRTB: what it was asked to do, its config, bidder params, aliases, timings, outcomes and module state, and Prebid's facts about each bid. Each Kind sees only its own read-only view of it.
 _Avoid_: request context, ext.prebid (that's its wire form), metadata
