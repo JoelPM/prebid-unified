@@ -148,6 +148,18 @@ _Avoid_: permission, read-only flag, allowlist
 Everything Core knows about one auction that isn't OpenRTB: what it was asked to do, its config, bidder params, aliases, timings, outcomes and module state, and Prebid's facts about each bid. Each Kind sees only its own read-only view of it.
 _Avoid_: request context, ext.prebid (that's its wire form), metadata
 
+**Activity**:
+Something Core checks for permission before a module or caller may do it, from a closed list that is the same in every Environment, e.g. fetching bids, syncing users or transmitting EIDs.
+_Avoid_: permission, purpose (that's TCF's), activity control (for the Activity itself)
+
+**Privacy Signal**:
+What a user, device or regulation says about privacy for one request: TCF, a GPP US section, USP, COPPA, LMT or Google Consent Mode. A signal can deny an Activity, and no Activity Rule can undo that.
+_Avoid_: consent (only some signals are consent), regulation, policy
+
+**Activity Rule**:
+An Operator's own rule that allows or denies an Activity under a condition, such as a Kind, a module or a country.
+_Avoid_: activity control, privacy rule, permission
+
 **Known Difference**:
 A written, intended departure of Prebid Unified's behavior from a Host's, pinned in the parity harness.
 _Avoid_: deviation, incompatibility, bug (a Known Difference is deliberate)
