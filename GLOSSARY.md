@@ -120,6 +120,14 @@ _Avoid_: mutation, patch (alone), update
 The Operator's ordering of Hooks at each Stage: groups that run in sequence, with a timeout each, and Hooks that run in parallel inside a group. It is set per Environment and may be replaced for one account.
 _Avoid_: execution plan (PBS's name), hook sequence, pipeline config
 
+**ID Module**:
+The Kind of module that supplies an ID for the user, as OpenRTB `eids`. Core stores the ID and decides when to fetch it again.
+_Avoid_: user ID submodule, identity provider (that's the company), ID system
+
+**RTD Module**:
+The Kind of module that adds real-time data to an auction before bidders are called, and may supply ad server targeting.
+_Avoid_: RTD provider, RTD submodule, data provider (that's the company)
+
 **Video Provider**:
 The Kind of module that integrates a video player with the auction.
 _Avoid_: player adapter, video module

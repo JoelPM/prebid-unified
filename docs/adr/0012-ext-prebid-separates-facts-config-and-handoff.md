@@ -6,7 +6,7 @@ The native `ext.prebid` has one place for each kind of data: facts about the req
 // request
 imp[].ext.prebid: { bidder: {code: params | params[]}, imp: {code: patch}, adunitcode, floors: { fields }, storedrequest, passthrough }
 ext.prebid: {
-  handoff: { modules: [code], callerpriced: [bidder] },
+  handoff: { modules: [code], ids: { code: storedData }, callerpriced: [bidder] },
   bidderpatch: [{ bidders, patch }],
   config: { … },
   channel, bidderparams, pageview: { id, counters }, storedrequest, passthrough, debug, trace,
@@ -23,7 +23,7 @@ ext.prebid: {
   handoff: {
     undone: { bidders: [{ code, reason }], modules: [{ code, reason }] },
     ran: [{ code, version }],
-    enrichment: [{ module, ortb2, bidders? }]
+    enrichment: [{ module, ortb2, bidders?, id?, targeting? }]
   }
 }
 ```
@@ -43,7 +43,7 @@ ext.prebid: {
 - **`config`** takes the same native keys as `pb.configure()`. Dropped keys are reported in `configrejected` to any caller, External Clients included. PBS's `nosale` maps to config that loosens privacy enforcement, so it never affects a Handoff, and an External Client may use it only where the Operator opened that key ([ADR 0014](0014-privacy-is-gates-that-only-deny.md)).
 - **`seatnonbid`** is always returned, at the IAB location with IAB codes. A Stage rejection names its Stage in `nonbid.ext.prebid`.
 - **`handoff.undone` is the only thing a caller acts on.** Bidder reasons are `overloaded`, `platform-limit` and `not-available`. A bidder is undone as a whole or not at all. It also gets a `seatnonbid` entry with code 200, which the caller's own outcome replaces if it runs the bidder.
-- **Enrichment** has one entry per module, derived from its Change Set, with only what it added. The caller can gate Device Storage writes per module. Removals and overwrites aren't reported, and anything the receiver may not share with the caller is left out ([ADR 0014](0014-privacy-is-gates-that-only-deny.md)).
+- **Enrichment** has one entry per module, derived from its Change Set, with only what it added. The caller can gate Device Storage writes per module. An ID Module's entry may carry `id`, new data for the caller to store, and an RTD Module's may carry `targeting` ([ADR 0016](0016-id-and-rtd-modules-return-data-and-core-does-the-rest.md)). Removals and overwrites aren't reported, and anything the receiver may not share with the caller is left out ([ADR 0014](0014-privacy-is-gates-that-only-deny.md)).
 - **The receiver finishes the bids it returns:** currency, adjustments and floors, never repeated by the caller. The exception is bidders in `callerpriced`, whose bids the caller adjusts and floors itself ([ADR 0015](0015-floors-are-resolved-once-and-enforced-by-format.md)). In a Handoff it picks no winners and computes no targeting. `bid.ext.prebid.bidder` is the Work List code, since `seat` may be an alternate bidder code.
 - **Chained Handoffs give one flat result.** A middle hop merges the results below it with its own, after removing what it took back.
 - **Shim mapping.** Into `config`: `targeting`, `adservertargeting`, `currency`, `bidadjustments`, `bidadjustmentfactors`, `aliases`, `aliasgvlids`, `multibid`, `alternatebiddercodes`, `biddercontrols`, `cache`, `events`, `analytics`, `macros`, `supportdeals`, `nosale`. Into patches: `bidderconfig`, `schains`. `floors` splits: rules stay in `ext.prebid.floors` as auction input, and settings go into `config.floors` ([ADR 0013](0013-operator-config-is-one-key-tree-in-layers.md)). PBS fields not named in this ADR are settled with the shim's Known Differences.
